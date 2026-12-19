@@ -133,28 +133,32 @@
             </svg>
           </button>
 
-          <button
-            id="btn-settings"
-            class="icon-btn"
-            type="button"
-            aria-label="Abrir ajustes (,)"
-            aria-haspopup="dialog"
-            title="Ajustes (,)"
-          >
-            <svg
-              class="icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
+          <div id="settings-ripple-wrap" class="icon-ripple-wrap">
+            <span class="icon-wave-ring icon-wave-1" aria-hidden="true"></span>
+            <span class="icon-wave-ring icon-wave-2" aria-hidden="true"></span>
+            <button
+              id="btn-settings"
+              class="icon-btn"
+              type="button"
+              aria-label="Abrir ajustes (,)"
+              aria-haspopup="dialog"
+              title="Ajustes (,)"
             >
-              <path d="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" />
-              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-            </svg>
-          </button>
+              <svg
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" />
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+              </svg>
+            </button>
+          </div>
         </nav>
       </header>
 
@@ -306,48 +310,72 @@
         </div>
 
         <footer class="cycle-footer" aria-label="Progreso del ciclo Pomodoro">
-          <div
-            id="segment-markers"
-            class="segment-markers"
-            role="group"
-            aria-label="Bloques de enfoque del ciclo"
-          >
-            <button
-              type="button"
-              class="segment-btn"
-              data-block="1"
-              data-state="active"
-              aria-label="Ir al bloque de enfoque 1"
-              aria-current="step"
+          <div class="cycle-bar">
+            <div
+              id="segment-markers"
+              class="segment-markers"
+              role="group"
+              aria-label="Bloques de enfoque del ciclo"
             >
-              <span class="segment-dot" aria-hidden="true"></span>
-            </button>
+              <button
+                type="button"
+                class="segment-btn"
+                data-block="1"
+                data-state="active"
+                aria-label="Ir al bloque de enfoque 1"
+                aria-current="step"
+              >
+                <span class="segment-dot" aria-hidden="true"></span>
+              </button>
+              <button
+                type="button"
+                class="segment-btn"
+                data-block="2"
+                data-state="pending"
+                aria-label="Ir al bloque de enfoque 2"
+              >
+                <span class="segment-dot" aria-hidden="true"></span>
+              </button>
+              <button
+                type="button"
+                class="segment-btn"
+                data-block="3"
+                data-state="pending"
+                aria-label="Ir al bloque de enfoque 3"
+              >
+                <span class="segment-dot" aria-hidden="true"></span>
+              </button>
+              <button
+                type="button"
+                class="segment-btn"
+                data-block="4"
+                data-state="pending"
+                aria-label="Ir al bloque de enfoque 4"
+              >
+                <span class="segment-dot" aria-hidden="true"></span>
+              </button>
+            </div>
             <button
+              id="btn-reset-cycle"
+              class="cycle-reset-btn is-idle"
               type="button"
-              class="segment-btn"
-              data-block="2"
-              data-state="pending"
-              aria-label="Ir al bloque de enfoque 2"
+              aria-label="Reiniciar ciclo a sesión 1"
+              title="Reiniciar ciclo a sesión 1"
             >
-              <span class="segment-dot" aria-hidden="true"></span>
-            </button>
-            <button
-              type="button"
-              class="segment-btn"
-              data-block="3"
-              data-state="pending"
-              aria-label="Ir al bloque de enfoque 3"
-            >
-              <span class="segment-dot" aria-hidden="true"></span>
-            </button>
-            <button
-              type="button"
-              class="segment-btn"
-              data-block="4"
-              data-state="pending"
-              aria-label="Ir al bloque de enfoque 4"
-            >
-              <span class="segment-dot" aria-hidden="true"></span>
+              <svg
+                viewBox="0 0 24 24"
+                width="16"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M1 4v6h6" />
+                <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
+              </svg>
             </button>
           </div>
           <p id="phase-caption" class="phase-caption">Sesión de enfoque</p>
@@ -529,6 +557,42 @@
                 data-step-target="input-long"
                 data-step-delta="1"
                 aria-label="Sumar 1 minuto a descanso largo"
+              >
+                +
+              </button>
+            </div>
+          </div>
+
+          <div class="duration-row">
+            <label for="input-sessions" class="duration-label">
+              <span class="phase-dot dot-sessions" aria-hidden="true"></span>
+              Sesiones por ciclo
+            </label>
+            <div class="stepper">
+              <button
+                type="button"
+                class="stepper-btn"
+                data-step-target="input-sessions"
+                data-step-delta="-1"
+                aria-label="Restar 1 sesión al ciclo"
+              >
+                −
+              </button>
+              <input
+                id="input-sessions"
+                class="duration-input"
+                type="number"
+                inputmode="numeric"
+                min="2"
+                max="8"
+                value="4"
+              />
+              <button
+                type="button"
+                class="stepper-btn"
+                data-step-target="input-sessions"
+                data-step-delta="1"
+                aria-label="Sumar 1 sesión al ciclo"
               >
                 +
               </button>

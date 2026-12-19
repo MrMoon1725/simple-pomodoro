@@ -5,13 +5,14 @@ export interface CycleStep {
   readonly index: number;
   readonly type: PhaseType;
   readonly label: string;
-  readonly focusBlock: 1 | 2 | 3 | 4;
+  readonly focusBlock: number;
 }
 
 export interface PomodoroSettings {
   focusMinutes: number;
   shortBreakMinutes: number;
   longBreakMinutes: number;
+  sessionsBeforeLongBreak: number;
   autoAdvance: boolean;
   soundEnabled: boolean;
   soundVolume: number;
@@ -36,7 +37,7 @@ export interface PomodoroSnapshot {
   endTimestamp: number | null;
   progress: number;
   isRunning: boolean;
-  segmentStates: [SegmentState, SegmentState, SegmentState, SegmentState];
+  segmentStates: SegmentState[];
 }
 
 export interface TickResult {
@@ -54,12 +55,14 @@ export const DURATION_LIMITS = {
   focusMinutes: { min: 1, max: 180 },
   shortBreakMinutes: { min: 1, max: 60 },
   longBreakMinutes: { min: 1, max: 90 },
+  sessionsBeforeLongBreak: { min: 2, max: 8 },
 } as const;
 
 export const DEFAULT_SETTINGS: Readonly<PomodoroSettings> = {
   focusMinutes: 25,
   shortBreakMinutes: 5,
   longBreakMinutes: 15,
+  sessionsBeforeLongBreak: 4,
   autoAdvance: false,
   soundEnabled: true,
   soundVolume: 85,
@@ -92,16 +95,35 @@ export const PRESETS: readonly PresetConfig[] = [
   },
 ];
 
-export const CYCLE_STEPS: readonly CycleStep[] = [
-  { index: 0, type: 'focus', label: 'ENFOQUE 1/4', focusBlock: 1 },
-  { index: 1, type: 'shortBreak', label: 'DESCANSO CORTO', focusBlock: 1 },
-  { index: 2, type: 'focus', label: 'ENFOQUE 2/4', focusBlock: 2 },
-  { index: 3, type: 'shortBreak', label: 'DESCANSO CORTO', focusBlock: 2 },
-  { index: 4, type: 'focus', label: 'ENFOQUE 3/4', focusBlock: 3 },
-  { index: 5, type: 'shortBreak', label: 'DESCANSO CORTO', focusBlock: 3 },
-  { index: 6, type: 'focus', label: 'ENFOQUE 4/4', focusBlock: 4 },
-  { index: 7, type: 'longBreak', label: 'DESCANSO LARGO', focusBlock: 4 },
-];
+export function buildCycleSteps(sessionCount: number): CycleStep[] {
+  const safeCount = clampDuration(
+    sessionCount,
+    DURATION_LIMITS.sessionsBeforeLongBreak.min,
+    DURATION_LIMITS.sessionsBeforeLongBreak.max,
+    DEFAULT_SETTINGS.sessionsBeforeLongBreak,
+  );
+  const steps: CycleStep[] = [];
+  for (let block = 1; block <= safeCount; block += 1) {
+    steps.push({
+      index: (block - 1) * 2,
+      type: 'focus',
+      label: `ENFOQUE ${block}/${safeCount}`,
+      focusBlock: block,
+    });
+    const isLast = block === safeCount;
+    steps.push({
+      index: (block - 1) * 2 + 1,
+      type: isLast ? 'longBreak' : 'shortBreak',
+      label: isLast ? 'DESCANSO LARGO' : 'DESCANSO CORTO',
+      focusBlock: block,
+    });
+  }
+  return steps;
+}
+
+export const CYCLE_STEPS: readonly CycleStep[] = buildCycleSteps(
+  DEFAULT_SETTINGS.sessionsBeforeLongBreak,
+);
 
 export function clampDuration(value: unknown, min: number, max: number, fallback: number): number {
   const num = typeof value === 'number' ? value : Number(value);
@@ -131,6 +153,12 @@ export function sanitizeSettings(raw: Partial<PomodoroSettings> | null | undefin
       DURATION_LIMITS.longBreakMinutes.min,
       DURATION_LIMITS.longBreakMinutes.max,
       DEFAULT_SETTINGS.longBreakMinutes,
+    ),
+    sessionsBeforeLongBreak: clampDuration(
+      raw?.sessionsBeforeLongBreak,
+      DURATION_LIMITS.sessionsBeforeLongBreak.min,
+      DURATION_LIMITS.sessionsBeforeLongBreak.max,
+      DEFAULT_SETTINGS.sessionsBeforeLongBreak,
     ),
     autoAdvance:
       typeof raw?.autoAdvance === 'boolean' ? raw.autoAdvance : DEFAULT_SETTINGS.autoAdvance,
@@ -187,6 +215,7 @@ export function formatTime(remainingMs: number): string {
 
 export class PomodoroEngine {
   private settings: PomodoroSettings;
+  private cycleSteps: CycleStep[];
   private stepIndex = 0;
   private isRunning = false;
   private remainingMs: number;
@@ -194,7 +223,8 @@ export class PomodoroEngine {
 
   constructor(initialSettings: PomodoroSettings = DEFAULT_SETTINGS) {
     this.settings = sanitizeSettings(initialSettings);
-    this.remainingMs = this.getDurationMs(CYCLE_STEPS[0].type);
+    this.cycleSteps = buildCycleSteps(this.settings.sessionsBeforeLongBreak);
+    this.remainingMs = this.getDurationMs(this.cycleSteps[0].type);
   }
 
   public getSettings(): PomodoroSettings {
@@ -212,28 +242,24 @@ export class PomodoroEngine {
     }
   }
 
-  public getSegmentStates(): [SegmentState, SegmentState, SegmentState, SegmentState] {
-    const states: [SegmentState, SegmentState, SegmentState, SegmentState] = [
-      'pending',
-      'pending',
-      'pending',
-      'pending',
-    ];
-    for (let block = 1; block <= 4; block += 1) {
+  public getSegmentStates(): SegmentState[] {
+    const count = this.settings.sessionsBeforeLongBreak;
+    const states: SegmentState[] = [];
+    for (let block = 1; block <= count; block += 1) {
       const focusStepIdx = (block - 1) * 2;
       if (this.stepIndex > focusStepIdx) {
-        states[block - 1] = 'completed';
+        states.push('completed');
       } else if (this.stepIndex === focusStepIdx) {
-        states[block - 1] = 'active';
+        states.push('active');
       } else {
-        states[block - 1] = 'pending';
+        states.push('pending');
       }
     }
     return states;
   }
 
   public getSnapshot(now: number = Date.now()): PomodoroSnapshot {
-    const step = CYCLE_STEPS[this.stepIndex];
+    const step = this.cycleSteps[this.stepIndex];
     const totalMs = this.getDurationMs(step.type);
     const remainingMs = this.isRunning && this.endTimestamp !== null
       ? Math.max(0, this.endTimestamp - now)
@@ -257,7 +283,7 @@ export class PomodoroEngine {
       return;
     }
     if (this.remainingMs <= 0) {
-      this.remainingMs = this.getDurationMs(CYCLE_STEPS[this.stepIndex].type);
+      this.remainingMs = this.getDurationMs(this.cycleSteps[this.stepIndex].type);
     }
     this.isRunning = true;
     this.endTimestamp = now + this.remainingMs;
@@ -284,12 +310,21 @@ export class PomodoroEngine {
   public resetPhase(): void {
     this.isRunning = false;
     this.endTimestamp = null;
-    this.remainingMs = this.getDurationMs(CYCLE_STEPS[this.stepIndex].type);
+    this.remainingMs = this.getDurationMs(this.cycleSteps[this.stepIndex].type);
+  }
+
+  public resetCycle(): CycleStep {
+    this.stepIndex = 0;
+    this.isRunning = false;
+    this.endTimestamp = null;
+    const first = this.cycleSteps[0];
+    this.remainingMs = this.getDurationMs(first.type);
+    return first;
   }
 
   public nextPhase(now: number = Date.now(), preserveRunning = false): CycleStep {
-    this.stepIndex = (this.stepIndex + 1) % CYCLE_STEPS.length;
-    const step = CYCLE_STEPS[this.stepIndex];
+    this.stepIndex = (this.stepIndex + 1) % this.cycleSteps.length;
+    const step = this.cycleSteps[this.stepIndex];
     this.remainingMs = this.getDurationMs(step.type);
 
     if (preserveRunning) {
@@ -303,13 +338,17 @@ export class PomodoroEngine {
   }
 
   public getNextStep(): { step: CycleStep; durationMs: number } {
-    const nextStep = CYCLE_STEPS[(this.stepIndex + 1) % CYCLE_STEPS.length];
+    const nextStep = this.cycleSteps[(this.stepIndex + 1) % this.cycleSteps.length];
     return { step: nextStep, durationMs: this.getDurationMs(nextStep.type) };
   }
 
-  public jumpToFocusBlock(blockNumber: 1 | 2 | 3 | 4): CycleStep {
-    this.stepIndex = (blockNumber - 1) * 2;
-    const step = CYCLE_STEPS[this.stepIndex];
+  public jumpToFocusBlock(blockNumber: number): CycleStep {
+    const clampedBlock = Math.max(
+      1,
+      Math.min(this.settings.sessionsBeforeLongBreak, Math.round(blockNumber)),
+    );
+    this.stepIndex = (clampedBlock - 1) * 2;
+    const step = this.cycleSteps[this.stepIndex];
     this.isRunning = false;
     this.endTimestamp = null;
     this.remainingMs = this.getDurationMs(step.type);
@@ -318,26 +357,34 @@ export class PomodoroEngine {
 
   public updateSettings(partial: Partial<PomodoroSettings>): PomodoroSettings {
     const prev = this.settings;
+    const prevType = this.cycleSteps[this.stepIndex]?.type ?? 'focus';
     const next = sanitizeSettings({ ...prev, ...partial });
     this.settings = next;
+    this.cycleSteps = buildCycleSteps(next.sessionsBeforeLongBreak);
 
-    const currentType = CYCLE_STEPS[this.stepIndex].type;
+    let clamped = false;
+    if (this.stepIndex >= this.cycleSteps.length) {
+      this.stepIndex = 0;
+      clamped = true;
+    }
+
+    const currentType = this.cycleSteps[this.stepIndex].type;
     const prevDuration =
-      currentType === 'focus'
+      prevType === 'focus'
         ? prev.focusMinutes * 60_000
-        : currentType === 'shortBreak'
+        : prevType === 'shortBreak'
           ? prev.shortBreakMinutes * 60_000
           : prev.longBreakMinutes * 60_000;
     const nextDuration = this.getDurationMs(currentType);
 
-    if (!this.isRunning && nextDuration !== prevDuration) {
+    if (!this.isRunning && (clamped || nextDuration !== prevDuration)) {
       this.remainingMs = nextDuration;
     }
     return this.getSettings();
   }
 
   public tick(now: number = Date.now()): TickResult {
-    const currentStep = CYCLE_STEPS[this.stepIndex];
+    const currentStep = this.cycleSteps[this.stepIndex];
     if (!this.isRunning || this.endTimestamp === null) {
       return { completed: false, newStep: currentStep };
     }

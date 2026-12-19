@@ -90,6 +90,7 @@ const btnHistory = getEl<HTMLButtonElement>('btn-history');
 const iconSoundOn = getEl<SVGElement>('icon-sound-on');
 const iconSoundOff = getEl<SVGElement>('icon-sound-off');
 const btnPin = getEl<HTMLButtonElement>('btn-pin');
+const settingsRippleWrap = getEl<HTMLElement>('settings-ripple-wrap');
 const btnSettings = getEl<HTMLButtonElement>('btn-settings');
 
 const toggleRippleWrap = getEl<HTMLElement>('toggle-ripple-wrap');
@@ -99,9 +100,8 @@ const iconPlay = getEl<SVGElement>('icon-play');
 const iconPause = getEl<SVGElement>('icon-pause');
 const btnNext = getEl<HTMLButtonElement>('btn-next');
 
-const segmentButtons = Array.from(
-  document.querySelectorAll<HTMLButtonElement>('#segment-markers .segment-btn'),
-);
+const segmentMarkersEl = getEl<HTMLElement>('segment-markers');
+const btnResetCycle = getEl<HTMLButtonElement>('btn-reset-cycle');
 
 const historyDialog = getEl<HTMLDialogElement>('history-dialog');
 const btnCloseHistory = getEl<HTMLButtonElement>('btn-close-history');
@@ -131,6 +131,7 @@ const presetButtons = Array.from(
 const inputFocus = getEl<HTMLInputElement>('input-focus');
 const inputShort = getEl<HTMLInputElement>('input-short');
 const inputLong = getEl<HTMLInputElement>('input-long');
+const inputSessions = getEl<HTMLInputElement>('input-sessions');
 const stepperButtons = Array.from(
   document.querySelectorAll<HTMLButtonElement>('.stepper-btn'),
 );
@@ -155,6 +156,11 @@ let alarmRepeatTimer: number | null = null;
 let alarmEnterTimer: number | null = null;
 let alarmDismissTimer: number | null = null;
 let alarmRevealTimer: number | null = null;
+let renderedSessionCount = 0;
+let settingsRippleTimer: number | null = null;
+let settingsOpenTimer: number | null = null;
+let settingsCloseTimer: number | null = null;
+let cycleSpinTimer: number | null = null;
 let historyEntries: HistoryEntry[] = loadHistory();
 let historyFilter: 'all' | 'focus' | 'breaks' = 'all';
 let clearConfirmTimer: number | null = null;
@@ -240,6 +246,41 @@ function setHidden(el: Element, isHidden: boolean): void {
   el.toggleAttribute('hidden', isHidden);
 }
 
+function renderSegmentMarkers(count: number): HTMLButtonElement[] {
+  if (renderedSessionCount !== count) {
+    segmentMarkersEl.textContent = '';
+    for (let block = 1; block <= count; block += 1) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'segment-btn';
+      btn.dataset.block = String(block);
+      btn.dataset.state = 'pending';
+      btn.setAttribute('aria-label', `Ir al bloque de enfoque ${block}`);
+
+      const dot = document.createElement('span');
+      dot.className = 'segment-dot';
+      dot.setAttribute('aria-hidden', 'true');
+      btn.appendChild(dot);
+
+      btn.addEventListener('click', () => {
+        stopRepeatingAlarm();
+        unlockAudio();
+        const settings = engine.getSettings();
+        hapticPhaseSwitch(settings.hapticsEnabled);
+        engine.jumpToFocusBlock(block);
+        if (settings.soundEnabled) {
+          playPhaseTransitionSound(engine.getSnapshot().step.type);
+        }
+        render();
+      });
+
+      segmentMarkersEl.appendChild(btn);
+    }
+    renderedSessionCount = count;
+  }
+  return Array.from(segmentMarkersEl.querySelectorAll<HTMLButtonElement>('.segment-btn'));
+}
+
 function render(): void {
   const snap = engine.getSnapshot();
   const formatted = formatTime(snap.remainingMs);
@@ -260,6 +301,7 @@ function render(): void {
   btnToggle.setAttribute('aria-pressed', String(snap.isRunning));
   toggleRippleWrap.classList.toggle('is-running', snap.isRunning);
 
+  const segmentButtons = renderSegmentMarkers(snap.segmentStates.length);
   for (const btn of segmentButtons) {
     const blockNum = Number(btn.dataset.block);
     const state = snap.segmentStates[blockNum - 1] ?? 'pending';
@@ -270,6 +312,10 @@ function render(): void {
       btn.removeAttribute('aria-current');
     }
   }
+
+  const isCycleAtStart =
+    snap.stepIndex === 0 && !snap.isRunning && snap.remainingMs >= snap.totalMs - 250;
+  btnResetCycle.classList.toggle('is-idle', isCycleAtStart);
 
   fluidOrb.setState(snap.progress, snap.isRunning);
   updateBackgroundInterval(snap.isRunning);
@@ -300,6 +346,7 @@ function renderSettingsControls(settings: PomodoroSettings): void {
   inputFocus.value = String(settings.focusMinutes);
   inputShort.value = String(settings.shortBreakMinutes);
   inputLong.value = String(settings.longBreakMinutes);
+  inputSessions.value = String(settings.sessionsBeforeLongBreak);
   toggleAutoAdvance.setAttribute('aria-checked', String(settings.autoAdvance));
   toggleNotifications.setAttribute('aria-checked', String(settings.notificationsEnabled));
   toggleHaptics.setAttribute('aria-checked', String(settings.hapticsEnabled));
@@ -749,6 +796,50 @@ function handleReset(): void {
   }
 }
 
+function handleResetCycle(): void {
+  stopRepeatingAlarm();
+  unlockAudio();
+  const settings = engine.getSettings();
+  const beforeSnap = engine.getSnapshot();
+  const elapsedSec = Math.round((beforeSnap.totalMs - beforeSnap.remainingMs) / 1000);
+  if (elapsedSec >= 1) {
+    historyEntries = recordHistoryEntry({
+      timestamp: Date.now(),
+      phase: beforeSnap.step.type,
+      phaseLabel: beforeSnap.step.label,
+      focusBlock: beforeSnap.step.focusBlock,
+      plannedSeconds: Math.round(beforeSnap.totalMs / 1000),
+      elapsedSeconds: elapsedSec,
+      outcome: 'reset',
+    });
+  }
+
+  if (settings.soundEnabled) {
+    playResetSound();
+  }
+  hapticDropletPause(settings.hapticsEnabled);
+  engine.resetCycle();
+  fluidOrb.triggerPausePulse();
+
+  if (cycleSpinTimer !== null) {
+    window.clearTimeout(cycleSpinTimer);
+    cycleSpinTimer = null;
+  }
+  btnResetCycle.classList.remove('is-spinning');
+  void btnResetCycle.getBoundingClientRect();
+  btnResetCycle.classList.add('is-spinning');
+  cycleSpinTimer = window.setTimeout(() => {
+    btnResetCycle.classList.remove('is-spinning');
+    cycleSpinTimer = null;
+  }, 380);
+
+  render();
+
+  if (historyDialog.open) {
+    renderHistoryDialog();
+  }
+}
+
 function handleToggleSound(): void {
   unlockAudio();
   hapticTap(engine.getSettings().hapticsEnabled);
@@ -760,17 +851,65 @@ function handleToggleSound(): void {
   applySettings({ soundEnabled: nextEnabled });
 }
 
+function triggerSettingsRipple(mode: 'is-rippling' | 'is-returning'): void {
+  if (settingsRippleTimer !== null) {
+    window.clearTimeout(settingsRippleTimer);
+    settingsRippleTimer = null;
+  }
+  settingsRippleWrap.classList.remove('is-rippling', 'is-returning');
+  void settingsRippleWrap.getBoundingClientRect();
+  settingsRippleWrap.classList.add(mode);
+  settingsRippleTimer = window.setTimeout(
+    () => {
+      settingsRippleWrap.classList.remove('is-rippling', 'is-returning');
+      settingsRippleTimer = null;
+    },
+    mode === 'is-rippling' ? 760 : 340,
+  );
+}
+
 function openSettings(): void {
+  if (settingsCloseTimer !== null) {
+    window.clearTimeout(settingsCloseTimer);
+    settingsCloseTimer = null;
+  }
+  if (settingsOpenTimer !== null) {
+    window.clearTimeout(settingsOpenTimer);
+    settingsOpenTimer = null;
+  }
   renderSettingsControls(engine.getSettings());
+  triggerSettingsRipple('is-rippling');
+  settingsDialog.classList.remove('is-closing', 'is-opening');
   if (!settingsDialog.open) {
     settingsDialog.showModal();
   }
+  void settingsDialog.getBoundingClientRect();
+  settingsDialog.classList.add('is-opening');
+  settingsOpenTimer = window.setTimeout(() => {
+    settingsDialog.classList.remove('is-opening');
+    settingsOpenTimer = null;
+  }, 360);
 }
 
 function closeSettings(): void {
-  if (settingsDialog.open) {
-    settingsDialog.close();
+  if (!settingsDialog.open || settingsCloseTimer !== null) {
+    return;
   }
+  if (settingsOpenTimer !== null) {
+    window.clearTimeout(settingsOpenTimer);
+    settingsOpenTimer = null;
+  }
+  triggerSettingsRipple('is-returning');
+  settingsDialog.classList.remove('is-opening');
+  void settingsDialog.getBoundingClientRect();
+  settingsDialog.classList.add('is-closing');
+  settingsCloseTimer = window.setTimeout(() => {
+    settingsCloseTimer = null;
+    settingsDialog.classList.remove('is-closing');
+    if (settingsDialog.open) {
+      settingsDialog.close();
+    }
+  }, 190);
 }
 
 function readDurationInput(
@@ -791,9 +930,10 @@ btnStopAlarm.addEventListener('click', () => {
 });
 btnNext.addEventListener('click', handleNextPhase);
 btnReset.addEventListener('click', handleReset);
+btnResetCycle.addEventListener('click', handleResetCycle);
 btnSound.addEventListener('click', handleToggleSound);
 btnSettings.addEventListener('click', () => {
-  hapticTap(engine.getSettings().hapticsEnabled);
+  hapticDropletStart(engine.getSettings().hapticsEnabled);
   openSettings();
 });
 
@@ -848,22 +988,6 @@ btnPin.addEventListener('click', async () => {
   btnPin.title = pinned ? 'Quitar siempre visible' : 'Siempre visible';
 });
 
-for (const btn of segmentButtons) {
-  btn.addEventListener('click', () => {
-    const block = Number(btn.dataset.block) as 1 | 2 | 3 | 4;
-    if (block < 1 || block > 4) return;
-    stopRepeatingAlarm();
-    unlockAudio();
-    const settings = engine.getSettings();
-    hapticPhaseSwitch(settings.hapticsEnabled);
-    engine.jumpToFocusBlock(block);
-    if (settings.soundEnabled) {
-      playPhaseTransitionSound(engine.getSnapshot().step.type);
-    }
-    render();
-  });
-}
-
 btnDownload.addEventListener('click', () => {
   hapticTap(engine.getSettings().hapticsEnabled);
   if (!downloadDialog.open) {
@@ -906,6 +1030,9 @@ for (const btn of presetButtons) {
 inputFocus.addEventListener('change', () => readDurationInput(inputFocus, 'focusMinutes'));
 inputShort.addEventListener('change', () => readDurationInput(inputShort, 'shortBreakMinutes'));
 inputLong.addEventListener('change', () => readDurationInput(inputLong, 'longBreakMinutes'));
+inputSessions.addEventListener('change', () =>
+  readDurationInput(inputSessions, 'sessionsBeforeLongBreak'),
+);
 
 for (const btn of stepperButtons) {
   btn.addEventListener('click', () => {
@@ -938,6 +1065,14 @@ for (const btn of stepperButtons) {
         15,
       );
       applySettings({ longBreakMinutes: next });
+    } else if (targetId === 'input-sessions') {
+      const next = clampDuration(
+        engine.getSettings().sessionsBeforeLongBreak + delta,
+        DURATION_LIMITS.sessionsBeforeLongBreak.min,
+        DURATION_LIMITS.sessionsBeforeLongBreak.max,
+        4,
+      );
+      applySettings({ sessionsBeforeLongBreak: next });
     }
   });
 }

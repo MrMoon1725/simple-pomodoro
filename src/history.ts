@@ -7,7 +7,7 @@ export interface HistoryEntry {
   timestamp: number;
   phase: PhaseType;
   phaseLabel: string;
-  focusBlock: 1 | 2 | 3 | 4;
+  focusBlock: number;
   plannedSeconds: number;
   elapsedSeconds: number;
   outcome: HistoryOutcome;
@@ -62,9 +62,8 @@ function sanitizeEntry(raw: unknown): HistoryEntry | null {
     return null;
   }
 
-  const blockNum = Number(obj.focusBlock);
-  const focusBlock: 1 | 2 | 3 | 4 =
-    blockNum === 1 || blockNum === 2 || blockNum === 3 || blockNum === 4 ? blockNum : 1;
+  const blockNum = Math.round(Number(obj.focusBlock));
+  const focusBlock = Number.isFinite(blockNum) && blockNum >= 1 && blockNum <= 8 ? blockNum : 1;
 
   const plannedSeconds =
     typeof obj.plannedSeconds === 'number' && Number.isFinite(obj.plannedSeconds)

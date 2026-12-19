@@ -849,6 +849,175 @@ html.is-electron .icon-btn {
   transition: color 320ms ease;
 }
 
+.cycle-bar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+.cycle-reset-btn {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--surface-muted);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    border-color 150ms ease,
+    color 150ms ease,
+    opacity 160ms ease,
+    transform 140ms ease;
+}
+
+.cycle-reset-btn:hover {
+  border-color: var(--phase-color);
+  color: var(--phase-color);
+}
+
+.cycle-reset-btn:active {
+  transform: scale(0.9);
+}
+
+.cycle-reset-btn.is-idle {
+  opacity: 0.42;
+}
+
+.cycle-reset-btn.is-spinning svg {
+  animation: cycleResetSpin 360ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes cycleResetSpin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(-360deg);
+  }
+}
+
+.dot-sessions {
+  background-color: var(--text-secondary);
+}
+
+/* Onda gota de agua en botón y modal de Ajustes */
+.icon-ripple-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.icon-wave-ring {
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 2px solid var(--phase-color);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.icon-ripple-wrap.is-rippling .icon-wave-1 {
+  animation: iconWaveOut 620ms cubic-bezier(0.2, 0.85, 0.25, 1) forwards;
+}
+
+.icon-ripple-wrap.is-rippling .icon-wave-2 {
+  animation: iconWaveOut 740ms cubic-bezier(0.2, 0.85, 0.25, 1) 90ms forwards;
+}
+
+.icon-ripple-wrap.is-rippling .icon {
+  animation: gearDropSpin 460ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.icon-ripple-wrap.is-returning .icon-wave-1 {
+  animation: iconWaveIn 320ms cubic-bezier(0.35, 0, 0.2, 1) forwards;
+}
+
+@keyframes iconWaveOut {
+  0% {
+    transform: scale(0.82);
+    opacity: 0.75;
+    border-width: 2.5px;
+  }
+  100% {
+    transform: scale(1.65);
+    opacity: 0;
+    border-width: 1px;
+  }
+}
+
+@keyframes iconWaveIn {
+  0% {
+    transform: scale(1.55);
+    opacity: 0;
+    border-width: 1px;
+  }
+  50% {
+    transform: scale(1.1);
+    opacity: 0.45;
+    border-width: 2px;
+  }
+  100% {
+    transform: scale(0.78);
+    opacity: 0;
+    border-width: 2.5px;
+  }
+}
+
+@keyframes gearDropSpin {
+  0% {
+    transform: scale(0.84) rotate(0deg);
+  }
+  65% {
+    transform: scale(1.14) rotate(72deg);
+  }
+  100% {
+    transform: scale(1) rotate(60deg);
+  }
+}
+
+#settings-dialog[open].is-opening {
+  animation: dialogDropOpen 340ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+#settings-dialog[open].is-closing {
+  animation: dialogDropClose 200ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+@keyframes dialogDropOpen {
+  0% {
+    transform: scale(0.86) translateY(10px);
+    opacity: 0;
+  }
+  65% {
+    transform: scale(1.015) translateY(-1px);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes dialogDropClose {
+  0% {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.9) translateY(8px);
+    opacity: 0;
+  }
+}
+
 /* Modal nativo de Ajustes */
 .settings-dialog {
   width: min(92vw, 440px);
