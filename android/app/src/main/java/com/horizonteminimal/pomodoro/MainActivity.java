@@ -11,8 +11,10 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        AppCrashLogger.install(this);
         registerPlugin(TimerNotificationPlugin.class);
         registerPlugin(WaterHapticsPlugin.class);
+        registerPlugin(DiagnosticsPlugin.class);
         super.onCreate(savedInstanceState);
 
         int initialBg = Color.parseColor("#06140E");

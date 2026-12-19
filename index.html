@@ -719,6 +719,62 @@
           </div>
         </section>
 
+        <section class="settings-group diagnostics-group" aria-label="Diagnóstico y logs">
+          <p class="group-label">Diagnóstico</p>
+          <p class="diagnostics-hint">
+            Exporta los registros de errores y cierres inesperados para compartirlos y corregir fallos.
+          </p>
+          <div class="diagnostics-actions">
+            <button
+              id="btn-export-logs"
+              class="diagnostics-btn diagnostics-btn-primary"
+              type="button"
+            >
+              <svg
+                class="diagnostics-icon"
+                viewBox="0 0 24 24"
+                width="17"
+                height="17"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              <span>Exportar logs</span>
+            </button>
+            <button
+              id="btn-copy-logs"
+              class="diagnostics-btn"
+              type="button"
+              aria-label="Copiar logs al portapapeles"
+            >
+              <svg
+                class="diagnostics-icon"
+                viewBox="0 0 24 24"
+                width="16"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.1"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+              </svg>
+              <span>Copiar</span>
+            </button>
+          </div>
+          <p id="diagnostics-status" class="diagnostics-status" role="status" aria-live="polite" hidden></p>
+        </section>
+
         <button
           id="btn-done-settings"
           class="btn-pill btn-primary dialog-done"

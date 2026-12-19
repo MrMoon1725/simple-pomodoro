@@ -11,6 +11,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   notifyPhaseComplete: (payload) => ipcRenderer.send('timer:phase-complete', payload),
   clearTimerNotification: () => ipcRenderer.send('timer:clear'),
   setPhaseTheme: (theme) => ipcRenderer.send('window:set-phase-theme', theme),
+  getMainLogs: () => ipcRenderer.invoke('logs:get-main'),
+  exportLogs: (payload) => ipcRenderer.invoke('logs:export', payload),
   onTimerAction: (callback) => {
     const handler = (_event, action) => callback(action);
     ipcRenderer.on('timer:action', handler);

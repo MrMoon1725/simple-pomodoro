@@ -1,5 +1,6 @@
 'use strict';
 
+const fs = require('node:fs');
 const path = require('node:path');
 const { execFile } = require('node:child_process');
 const {
@@ -8,11 +9,49 @@ const {
   Menu,
   Notification,
   Tray,
+  dialog,
   ipcMain,
   nativeImage,
 } = require('electron');
 
 const APP_USER_MODEL_ID = 'com.simplepomodoro.app';
+const MAX_MAIN_LOG_BYTES = 64 * 1024;
+
+function getMainLogPath() {
+  try {
+    return path.join(app.getPath('userData'), 'electron-main.log');
+  } catch {
+    return null;
+  }
+}
+
+function appendMainLog(level, source, message) {
+  const logPath = getMainLogPath();
+  if (!logPath) {
+    return;
+  }
+  try {
+    const line = `[${new Date().toISOString()}] [${level}] [${source}] ${message}\n`;
+    let existing = '';
+    if (fs.existsSync(logPath)) {
+      existing = fs.readFileSync(logPath, 'utf8');
+    }
+    const buf = Buffer.from(existing + line, 'utf8');
+    const slice = buf.length > MAX_MAIN_LOG_BYTES ? buf.subarray(buf.length - MAX_MAIN_LOG_BYTES) : buf;
+    fs.writeFileSync(logPath, slice);
+  } catch {
+    // Nunca interrumpir la app por error de logging
+  }
+}
+
+process.on('uncaughtException', (err) => {
+  appendMainLog('ERROR', 'uncaughtException', err && err.stack ? err.stack : String(err));
+});
+
+process.on('unhandledRejection', (reason) => {
+  const msg = reason instanceof Error && reason.stack ? reason.stack : String(reason);
+  appendMainLog('ERROR', 'unhandledRejection', msg);
+});
 
 if (process.platform === 'win32') {
   app.setAppUserModelId(APP_USER_MODEL_ID);
@@ -360,6 +399,10 @@ function createWindow() {
     mainWindow = null;
   });
 
+  mainWindow.webContents.on('render-process-gone', (_event, details) => {
+    appendMainLog('ERROR', 'render-process-gone', JSON.stringify(details));
+  });
+
   const devUrl = process.env.VITE_DEV_SERVER_URL;
   if (devUrl) {
     void mainWindow.loadURL(devUrl);
@@ -384,6 +427,50 @@ ipcMain.handle('window:toggle-always-on-top', () => {
   const next = !mainWindow.isAlwaysOnTop();
   mainWindow.setAlwaysOnTop(next, 'floating');
   return mainWindow.isAlwaysOnTop();
+});
+
+ipcMain.handle('logs:get-main', () => {
+  const lines = [
+    `App: ${app.getName()} v${app.getVersion()}`,
+    `Electron: ${process.versions.electron}`,
+    `Chrome: ${process.versions.chrome}`,
+    `Node: ${process.versions.node}`,
+    `OS: ${process.platform} ${process.arch}`,
+    '',
+    '--- electron-main.log ---',
+  ];
+  const logPath = getMainLogPath();
+  if (logPath && fs.existsSync(logPath)) {
+    try {
+      const content = fs.readFileSync(logPath, 'utf8').trim();
+      lines.push(content || '(vacío)');
+    } catch (err) {
+      lines.push(`(error leyendo electron-main.log: ${err && err.message ? err.message : String(err)})`);
+    }
+  } else {
+    lines.push('(sin errores registrados en proceso principal)');
+  }
+  return { report: lines.join('\n') };
+});
+
+ipcMain.handle('logs:export', async (_event, payload) => {
+  const rawName = payload && typeof payload.filename === 'string' ? payload.filename : 'simple-pomodoro-logs.txt';
+  const safeName = rawName.replace(/[^a-zA-Z0-9._-]/g, '_') || 'simple-pomodoro-logs.txt';
+  const content = payload && typeof payload.content === 'string' ? payload.content : '';
+  const defaultPath = path.join(app.getPath('downloads'), safeName);
+
+  const result = await dialog.showSaveDialog(mainWindow || undefined, {
+    title: 'Exportar logs de Simple Pomodoro',
+    defaultPath,
+    filters: [{ name: 'Archivo de texto', extensions: ['txt', 'log'] }],
+  });
+
+  if (result.canceled || !result.filePath) {
+    return { exported: false, canceled: true, filePath: '' };
+  }
+
+  fs.writeFileSync(result.filePath, content, 'utf8');
+  return { exported: true, canceled: false, filePath: result.filePath };
 });
 
 ipcMain.on('timer:sync', (_event, payload) => {

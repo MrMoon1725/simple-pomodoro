@@ -38,9 +38,19 @@ import {
   type PomodoroSnapshot,
 } from './pomodoro';
 import {
+  buildDiagnosticReport,
+  getLogFilename,
+  initLogger,
+  logError,
+  logEvent,
+} from './logger';
+import {
   applyPhaseTheme,
   clearTimerNotification,
   ensureNotificationPermission,
+  exportDiagnosticFile,
+  getNativeDiagnosticReport,
+  getPlatformName,
   hapticDropletPause,
   hapticDropletStart,
   hapticPhaseComplete,
@@ -58,6 +68,9 @@ import {
   toggleAlwaysOnTop,
   type TimerNotificationPayload,
 } from './platform';
+
+const APP_VERSION = '2.2.0';
+initLogger(APP_VERSION, getPlatformName());
 
 function getEl<T extends HTMLElement | SVGElement>(id: string): T {
   const el = document.getElementById(id);
@@ -143,6 +156,9 @@ const volumeValue = getEl<HTMLElement>('volume-value');
 const toggleRepeatAlarm = getEl<HTMLButtonElement>('toggle-repeat-alarm');
 const toggleNotifications = getEl<HTMLButtonElement>('toggle-notifications');
 const toggleHaptics = getEl<HTMLButtonElement>('toggle-haptics');
+const btnExportLogs = getEl<HTMLButtonElement>('btn-export-logs');
+const btnCopyLogs = getEl<HTMLButtonElement>('btn-copy-logs');
+const diagnosticsStatus = getEl<HTMLElement>('diagnostics-status');
 
 const engine = new PomodoroEngine(loadSettings());
 const fluidOrb = new FluidOrbController(orbStage, orbTrack, orbActive);
@@ -161,6 +177,7 @@ let settingsRippleTimer: number | null = null;
 let settingsOpenTimer: number | null = null;
 let settingsCloseTimer: number | null = null;
 let cycleSpinTimer: number | null = null;
+let diagnosticsStatusTimer: number | null = null;
 let historyEntries: HistoryEntry[] = loadHistory();
 let historyFilter: 'all' | 'focus' | 'breaks' = 'all';
 let clearConfirmTimer: number | null = null;
@@ -537,6 +554,7 @@ function stopRepeatingAlarm(animate = true): void {
   stopAlarmAudio();
   stopNativeAlarm();
   clearAlarmAnimTimers();
+  logEvent('alarm', 'Alarma detenida');
 
   const snap = engine.getSnapshot();
   syncNotification(snap, formatTime(snap.remainingMs), true);
@@ -584,6 +602,7 @@ function startRepeatingAlarm(
 
   isAlarmRinging = true;
   alarmRepeatCount = 1;
+  logEvent('alarm', `Alarma iniciada (${completedPhase} → ${nextPhase})`, { nativeAudio });
 
   timerDisplay.classList.remove('is-revealing');
   setHidden(timerDisplay, true);
@@ -639,6 +658,7 @@ function syncFrame(): void {
     const settings = engine.getSettings();
     const completionKey = String(result.completedEndTimestamp ?? Date.now());
     const plannedSec = Math.round(engine.getDurationMs(result.completedPhase) / 1000);
+    logEvent('timer', `Fase completada: ${result.completedLabel ?? result.completedPhase} → ${result.newStep.label}`);
     historyEntries = recordHistoryEntry({
       timestamp: Date.now(),
       phase: result.completedPhase,
@@ -693,6 +713,8 @@ function handleToggle(): void {
   const settings = engine.getSettings();
   const wasRunning = engine.getSnapshot().isRunning;
   engine.toggle(Date.now());
+  const nextSnap = engine.getSnapshot();
+  logEvent('timer', wasRunning ? `Pausado (${nextSnap.step.label})` : `Iniciado (${nextSnap.step.label})`);
 
   if (!wasRunning) {
     if (settings.soundEnabled) {
@@ -743,6 +765,7 @@ function handleNextPhase(): void {
 
   hapticPhaseSwitch(settings.hapticsEnabled);
   engine.nextPhase(Date.now(), true);
+  logEvent('timer', `Siguiente fase: ${beforeSnap.step.label} → ${engine.getSnapshot().step.label}`);
   if (settings.soundEnabled) {
     playPhaseTransitionSound(engine.getSnapshot().step.type);
   }
@@ -788,6 +811,7 @@ function handleReset(): void {
   }
   hapticDropletPause(settings.hapticsEnabled);
   engine.resetPhase();
+  logEvent('timer', `Fase reiniciada (${beforeSnap.step.label})`);
   fluidOrb.triggerPausePulse();
   render();
 
@@ -819,6 +843,7 @@ function handleResetCycle(): void {
   }
   hapticDropletPause(settings.hapticsEnabled);
   engine.resetCycle();
+  logEvent('timer', `Ciclo reiniciado desde ${beforeSnap.step.label}`);
   fluidOrb.triggerPausePulse();
 
   if (cycleSpinTimer !== null) {
@@ -1144,6 +1169,106 @@ toggleHaptics.addEventListener('click', () => {
   applySettings({ hapticsEnabled: nextEnabled });
   if (nextEnabled) {
     hapticDropletStart(true);
+  }
+});
+
+function showDiagnosticsStatus(message: string): void {
+  if (diagnosticsStatusTimer !== null) {
+    window.clearTimeout(diagnosticsStatusTimer);
+    diagnosticsStatusTimer = null;
+  }
+  diagnosticsStatus.textContent = message;
+  diagnosticsStatus.hidden = false;
+  diagnosticsStatusTimer = window.setTimeout(() => {
+    diagnosticsStatus.hidden = true;
+    diagnosticsStatusTimer = null;
+  }, 4500);
+}
+
+async function buildCurrentDiagnosticReport(): Promise<string> {
+  const snap = engine.getSnapshot();
+  const settings = engine.getSettings();
+  const nativeReport = await getNativeDiagnosticReport();
+  return buildDiagnosticReport({
+    appVersion: APP_VERSION,
+    platform: getPlatformName(),
+    nativeReport,
+    stateSummary: {
+      phase: snap.step.type,
+      phaseLabel: snap.step.label,
+      isRunning: snap.isRunning,
+      isAlarmRinging,
+      remainingMs: Math.round(snap.remainingMs),
+      totalMs: Math.round(snap.totalMs),
+      focusMinutes: settings.focusMinutes,
+      shortBreakMinutes: settings.shortBreakMinutes,
+      longBreakMinutes: settings.longBreakMinutes,
+      sessionsBeforeLongBreak: settings.sessionsBeforeLongBreak,
+      autoAdvance: settings.autoAdvance,
+      soundEnabled: settings.soundEnabled,
+      soundVolume: settings.soundVolume,
+      repeatAlarm: settings.repeatAlarm,
+      notificationsEnabled: settings.notificationsEnabled,
+      hapticsEnabled: settings.hapticsEnabled,
+    },
+  });
+}
+
+async function copyTextToClipboard(text: string): Promise<void> {
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const textarea = document.createElement('textarea');
+  textarea.value = text;
+  textarea.setAttribute('readonly', '');
+  textarea.style.position = 'fixed';
+  textarea.style.left = '-9999px';
+  document.body.appendChild(textarea);
+  textarea.select();
+  const copied = document.execCommand('copy');
+  document.body.removeChild(textarea);
+  if (!copied) {
+    throw new Error('Portapapeles no disponible');
+  }
+}
+
+btnExportLogs.addEventListener('click', async () => {
+  hapticTap(engine.getSettings().hapticsEnabled);
+  btnExportLogs.disabled = true;
+  try {
+    const filename = getLogFilename();
+    const report = await buildCurrentDiagnosticReport();
+    const result = await exportDiagnosticFile(filename, report);
+    if (result.canceled) {
+      showDiagnosticsStatus('Exportación cancelada');
+    } else if (result.method === 'android-share') {
+      showDiagnosticsStatus('Logs listos para compartir');
+    } else if (result.method === 'electron-save') {
+      showDiagnosticsStatus('Logs guardados');
+    } else {
+      showDiagnosticsStatus('Archivo de logs descargado');
+    }
+  } catch (err) {
+    logError('diagnostics', 'Error al exportar logs', err);
+    showDiagnosticsStatus('No se pudieron exportar los logs');
+  } finally {
+    btnExportLogs.disabled = false;
+  }
+});
+
+btnCopyLogs.addEventListener('click', async () => {
+  hapticTap(engine.getSettings().hapticsEnabled);
+  btnCopyLogs.disabled = true;
+  try {
+    const report = await buildCurrentDiagnosticReport();
+    await copyTextToClipboard(report);
+    showDiagnosticsStatus('Logs copiados al portapapeles');
+  } catch (err) {
+    logError('diagnostics', 'Error al copiar logs', err);
+    showDiagnosticsStatus('No se pudieron copiar los logs');
+  } finally {
+    btnCopyLogs.disabled = false;
   }
 });
 

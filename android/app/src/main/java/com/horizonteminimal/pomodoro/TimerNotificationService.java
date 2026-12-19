@@ -165,6 +165,7 @@ public class TimerNotificationService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        AppCrashLogger.install(this);
         sInstance = this;
         TimerNotificationHelper.ensureChannels(this);
     }

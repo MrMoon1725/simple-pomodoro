@@ -57,6 +57,12 @@ export interface ElectronAPI {
   notifyPhaseComplete: (payload: PhaseCompleteNotificationPayload) => void;
   clearTimerNotification: () => void;
   setPhaseTheme: (theme: PhaseThemeColors) => void;
+  getMainLogs?: () => Promise<{ report: string }>;
+  exportLogs?: (payload: { filename: string; content: string }) => Promise<{
+    exported: boolean;
+    canceled?: boolean;
+    filePath?: string;
+  }>;
   onTimerAction: (listener: (action: TimerRemoteAction) => void) => () => void;
 }
 
@@ -88,8 +94,17 @@ interface WaterHapticsCapacitorPlugin {
   setSystemPhaseColors: (colors: PhaseThemeColors) => Promise<void>;
 }
 
+interface DiagnosticsCapacitorPlugin {
+  getNativeLogs: () => Promise<{ report: string }>;
+  exportLogs: (payload: { filename: string; content: string }) => Promise<{
+    exported: boolean;
+    filename?: string;
+  }>;
+}
+
 const TimerNotification = registerPlugin<TimerNotificationCapacitorPlugin>('TimerNotification');
 const WaterHaptics = registerPlugin<WaterHapticsCapacitorPlugin>('WaterHaptics');
+const Diagnostics = registerPlugin<DiagnosticsCapacitorPlugin>('Diagnostics');
 
 declare global {
   interface Window {
@@ -334,4 +349,67 @@ export function subscribeTimerRemoteActions(
       }
     }).catch(() => undefined);
   }
+}
+
+export function getPlatformName(): 'android' | 'electron' | 'web' {
+  if (isCapacitorNative()) return 'android';
+  if (isElectron()) return 'electron';
+  return 'web';
+}
+
+export async function getNativeDiagnosticReport(): Promise<string> {
+  if (isCapacitorNative()) {
+    try {
+      const res = await Diagnostics.getNativeLogs();
+      return res?.report ?? '';
+    } catch (err) {
+      return `(error leyendo logs nativos Android: ${err instanceof Error ? err.message : String(err)})`;
+    }
+  }
+
+  if (isElectron() && window.electronAPI?.getMainLogs) {
+    try {
+      const res = await window.electronAPI.getMainLogs();
+      return res?.report ?? '';
+    } catch (err) {
+      return `(error leyendo logs de Electron: ${err instanceof Error ? err.message : String(err)})`;
+    }
+  }
+
+  return '';
+}
+
+export async function exportDiagnosticFile(
+  filename: string,
+  content: string,
+): Promise<{
+  exported: boolean;
+  canceled?: boolean;
+  method: 'android-share' | 'electron-save' | 'web-download';
+}> {
+  if (isCapacitorNative()) {
+    const res = await Diagnostics.exportLogs({ filename, content });
+    return { exported: Boolean(res?.exported), method: 'android-share' };
+  }
+
+  if (isElectron() && window.electronAPI?.exportLogs) {
+    const res = await window.electronAPI.exportLogs({ filename, content });
+    return {
+      exported: Boolean(res?.exported),
+      canceled: Boolean(res?.canceled),
+      method: 'electron-save',
+    };
+  }
+
+  const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.rel = 'noopener';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return { exported: true, method: 'web-download' };
 }

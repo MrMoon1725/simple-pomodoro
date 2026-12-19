@@ -1388,6 +1388,69 @@ html.is-electron .icon-btn {
   justify-content: center;
 }
 
+/* Diagnóstico y exportación de logs */
+.diagnostics-hint {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.diagnostics-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.diagnostics-btn {
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border-control);
+  background-color: var(--surface-muted);
+  color: var(--text-primary);
+  font-size: 0.86rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    color 160ms ease,
+    transform 140ms ease;
+}
+
+.diagnostics-btn-primary {
+  flex: 1;
+  border: 1.5px solid var(--border-control);
+  background-color: var(--phase-halo);
+  color: var(--phase-color);
+}
+
+.diagnostics-btn:hover {
+  border-color: var(--phase-color);
+  background-color: var(--surface-track);
+}
+
+.diagnostics-btn:active {
+  transform: scale(0.96);
+}
+
+.diagnostics-icon {
+  flex-shrink: 0;
+}
+
+.diagnostics-status {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--phase-color);
+}
+
 .dialog-done {
   width: 100%;
   height: 52px;
