@@ -69,7 +69,7 @@ import {
   type TimerNotificationPayload,
 } from './platform';
 
-const APP_VERSION = '2.2.2';
+const APP_VERSION = '2.2.3';
 initLogger(APP_VERSION, getPlatformName());
 
 function getEl<T extends HTMLElement | SVGElement>(id: string): T {
@@ -220,8 +220,10 @@ function buildTimerNotificationPayload(
     notificationsEnabled: settings.notificationsEnabled,
     alarmHapticsEnabled: settings.alarmHapticsEnabled,
     autoAdvance: settings.autoAdvance,
+    nextPhase: next.step.type,
     nextLabel: next.step.label,
     nextFormattedTime: formatTime(next.durationMs),
+    nextDurationMs: next.durationMs,
   };
 }
 

@@ -26,8 +26,10 @@ public class TimerNotificationService extends Service {
     static final String EXTRA_SOUND_VOLUME = "soundVolume";
     static final String EXTRA_ALARM_HAPTICS_ENABLED = "alarmHapticsEnabled";
     static final String EXTRA_AUTO_ADVANCE = "autoAdvance";
+    static final String EXTRA_NEXT_PHASE = "nextPhase";
     static final String EXTRA_NEXT_LABEL = "nextLabel";
     static final String EXTRA_NEXT_FORMATTED_TIME = "nextFormattedTime";
+    static final String EXTRA_NEXT_DURATION_MS = "nextDurationMs";
     static final String EXTRA_GENERATION = "generation";
 
     private static volatile TimerNotificationService sInstance = null;
@@ -38,6 +40,52 @@ public class TimerNotificationService extends Service {
     static long markActive() {
         sShouldBeActive = true;
         return sGeneration.incrementAndGet();
+    }
+
+    static boolean updateRunningInstance(Intent intent) {
+        final TimerNotificationService instance = sInstance;
+        if (instance == null || intent == null) {
+            return false;
+        }
+        final Intent copy = new Intent(intent);
+        instance.handler.post(() -> {
+            if (sInstance == instance) {
+                instance.applyIntentState(copy, false);
+            }
+        });
+        return true;
+    }
+
+    static void clearAlarmState() {
+        final TimerNotificationService instance = sInstance;
+        if (instance == null) {
+            return;
+        }
+        instance.handler.post(() -> {
+            if (sInstance != instance) {
+                return;
+            }
+            instance.isAlarmRinging = false;
+            if (instance.isRunning && TimerNotificationHelper.canPostNotifications(instance)) {
+                long left = Math.max(0L, instance.endTimestamp - System.currentTimeMillis());
+                Notification updated = TimerNotificationHelper.buildTimerNotification(
+                    instance,
+                    instance.phase,
+                    instance.phaseLabel,
+                    left,
+                    instance.totalMs,
+                    instance.endTimestamp,
+                    true,
+                    false
+                );
+                try {
+                    NotificationManagerCompat.from(instance)
+                        .notify(TimerNotificationHelper.ONGOING_ID, updated);
+                } catch (SecurityException ignored) {
+                    // Permiso revocado en tiempo de ejecución
+                }
+            }
+        });
     }
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -52,8 +100,10 @@ public class TimerNotificationService extends Service {
     private int soundVolume = 85;
     private boolean alarmHapticsEnabled = true;
     private boolean autoAdvance = false;
+    private String nextPhase = "shortBreak";
     private String nextLabel = "DESCANSO CORTO";
     private String nextFormattedTime = "05:00";
+    private long nextDurationMs = 5L * 60_000L;
 
     private final Runnable tickRunnable = new Runnable() {
         @Override
@@ -76,12 +126,44 @@ public class TimerNotificationService extends Service {
                         alarmHapticsEnabled,
                         completionKey,
                         () -> {
+                            clearAlarmState();
                             TimerNotificationPlugin.dispatchAction("stopAlarm");
                             if (!isRunning) {
                                 stopAndClear(TimerNotificationService.this);
                             }
                         }
                     );
+                }
+
+                if (autoAdvance) {
+                    phase = (nextPhase == null || nextPhase.isEmpty()) ? "shortBreak" : nextPhase;
+                    phaseLabel = (nextLabel == null || nextLabel.isEmpty()) ? "SIGUIENTE FASE" : nextLabel;
+                    totalMs = Math.max(1000L, nextDurationMs);
+                    endTimestamp = System.currentTimeMillis() + totalMs;
+                    isRunning = true;
+                    isAlarmRinging = repeatAlarm && shouldAlert;
+
+                    if (TimerNotificationHelper.canPostNotifications(TimerNotificationService.this)) {
+                        Notification nextNotif = TimerNotificationHelper.buildTimerNotification(
+                            TimerNotificationService.this,
+                            phase,
+                            phaseLabel,
+                            totalMs,
+                            totalMs,
+                            endTimestamp,
+                            true,
+                            isAlarmRinging
+                        );
+                        try {
+                            NotificationManagerCompat.from(TimerNotificationService.this)
+                                .notify(TimerNotificationHelper.ONGOING_ID, nextNotif);
+                        } catch (SecurityException ignored) {
+                            // Permiso revocado en tiempo de ejecución
+                        }
+                    }
+
+                    handler.postDelayed(this, Math.max(250L, Math.min(1000L, totalMs)));
+                    return;
                 }
 
                 if (repeatAlarm && shouldAlert) {
@@ -116,7 +198,7 @@ public class TimerNotificationService extends Service {
                 return;
             }
 
-            if (TimerNotificationHelper.canPostNotifications(TimerNotificationService.this)) {
+            if (!isAlarmRinging && TimerNotificationHelper.canPostNotifications(TimerNotificationService.this)) {
                 Notification updated = TimerNotificationHelper.buildTimerNotification(
                     TimerNotificationService.this,
                     phase,
@@ -146,6 +228,7 @@ public class TimerNotificationService extends Service {
         TimerNotificationService instance = sInstance;
         if (instance != null) {
             instance.isRunning = false;
+            instance.isAlarmRinging = false;
             instance.handler.removeCallbacks(instance.tickRunnable);
             try {
                 ServiceCompat.stopForeground(instance, ServiceCompat.STOP_FOREGROUND_REMOVE);
@@ -171,11 +254,17 @@ public class TimerNotificationService extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
+        applyIntentState(intent, true);
+        return START_NOT_STICKY;
+    }
 
+    private void applyIntentState(Intent intent, boolean callStartForeground) {
         long gen = intent.getLongExtra(EXTRA_GENERATION, 0L);
         if (!sShouldBeActive || (gen > 0L && gen < sGeneration.get())) {
-            stopSelf();
-            return START_NOT_STICKY;
+            if (callStartForeground) {
+                stopSelf();
+            }
+            return;
         }
 
         handler.removeCallbacks(tickRunnable);
@@ -198,10 +287,13 @@ public class TimerNotificationService extends Service {
         soundVolume = Math.max(0, Math.min(100, intent.getIntExtra(EXTRA_SOUND_VOLUME, 85)));
         alarmHapticsEnabled = intent.getBooleanExtra(EXTRA_ALARM_HAPTICS_ENABLED, true);
         autoAdvance = intent.getBooleanExtra(EXTRA_AUTO_ADVANCE, false);
+        nextPhase = intent.getStringExtra(EXTRA_NEXT_PHASE);
+        if (nextPhase == null || nextPhase.isEmpty()) nextPhase = "shortBreak";
         nextLabel = intent.getStringExtra(EXTRA_NEXT_LABEL);
         if (nextLabel == null) nextLabel = "Siguiente fase";
         nextFormattedTime = intent.getStringExtra(EXTRA_NEXT_FORMATTED_TIME);
         if (nextFormattedTime == null) nextFormattedTime = "";
+        nextDurationMs = Math.max(1000L, intent.getLongExtra(EXTRA_NEXT_DURATION_MS, 5L * 60_000L));
 
         long initialLeft = isRunning
             ? Math.max(0L, endTimestamp - System.currentTimeMillis())
@@ -217,20 +309,29 @@ public class TimerNotificationService extends Service {
             isAlarmRinging
         );
 
-        try {
-            int fgsType = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
-                ? ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-                : 0;
-            ServiceCompat.startForeground(this, TimerNotificationHelper.ONGOING_ID, notification, fgsType);
-        } catch (Exception ignored) {
-            stopSelf();
-            return START_NOT_STICKY;
+        if (callStartForeground) {
+            try {
+                int fgsType = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+                    ? ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                    : 0;
+                ServiceCompat.startForeground(this, TimerNotificationHelper.ONGOING_ID, notification, fgsType);
+            } catch (Exception e) {
+                AppCrashLogger.logEvent(this, "TimerService", "startForeground falló: " + e.getMessage());
+                stopSelf();
+                return;
+            }
+        } else if (TimerNotificationHelper.canPostNotifications(this)) {
+            try {
+                NotificationManagerCompat.from(this)
+                    .notify(TimerNotificationHelper.ONGOING_ID, notification);
+            } catch (SecurityException ignored) {
+                // Permiso revocado en tiempo de ejecución
+            }
         }
 
         if (isRunning) {
             handler.postDelayed(tickRunnable, Math.max(250L, Math.min(1000L, initialLeft)));
         }
-        return START_NOT_STICKY;
     }
 
     @Override

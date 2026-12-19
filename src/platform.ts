@@ -22,8 +22,10 @@ export interface TimerNotificationPayload {
   notificationsEnabled: boolean;
   alarmHapticsEnabled: boolean;
   autoAdvance: boolean;
+  nextPhase: PhaseType;
   nextLabel: string;
   nextFormattedTime: string;
+  nextDurationMs: number;
 }
 
 export interface PhaseCompleteNotificationPayload {

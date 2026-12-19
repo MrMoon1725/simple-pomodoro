@@ -126,8 +126,10 @@ public class TimerNotificationPlugin extends Plugin {
         int soundVolume = Math.max(0, Math.min(100, (int) Math.round(call.getDouble("soundVolume", 85.0))));
         boolean alarmHapticsEnabled = Boolean.TRUE.equals(call.getBoolean("alarmHapticsEnabled", true));
         boolean autoAdvance = Boolean.TRUE.equals(call.getBoolean("autoAdvance", false));
+        String nextPhase = call.getString("nextPhase", "shortBreak");
         String nextLabel = call.getString("nextLabel", "Siguiente fase");
         String nextFormattedTime = call.getString("nextFormattedTime", "");
+        long nextDurationMs = Math.max(1000L, Math.round(call.getDouble("nextDurationMs", 5.0 * 60_000.0)));
 
         long gen = TimerNotificationService.markActive();
 
@@ -161,14 +163,18 @@ public class TimerNotificationPlugin extends Plugin {
         serviceIntent.putExtra(TimerNotificationService.EXTRA_SOUND_VOLUME, soundVolume);
         serviceIntent.putExtra(TimerNotificationService.EXTRA_ALARM_HAPTICS_ENABLED, alarmHapticsEnabled);
         serviceIntent.putExtra(TimerNotificationService.EXTRA_AUTO_ADVANCE, autoAdvance);
+        serviceIntent.putExtra(TimerNotificationService.EXTRA_NEXT_PHASE, nextPhase);
         serviceIntent.putExtra(TimerNotificationService.EXTRA_NEXT_LABEL, nextLabel);
         serviceIntent.putExtra(TimerNotificationService.EXTRA_NEXT_FORMATTED_TIME, nextFormattedTime);
+        serviceIntent.putExtra(TimerNotificationService.EXTRA_NEXT_DURATION_MS, nextDurationMs);
         serviceIntent.putExtra(TimerNotificationService.EXTRA_GENERATION, gen);
 
-        try {
-            ContextCompat.startForegroundService(context, serviceIntent);
-        } catch (Exception ignored) {
-            // La notificación inmediata ya quedó publicada
+        if (!TimerNotificationService.updateRunningInstance(serviceIntent)) {
+            try {
+                ContextCompat.startForegroundService(context, serviceIntent);
+            } catch (Exception e) {
+                AppCrashLogger.logEvent(context, "TimerNotificationPlugin", "startForegroundService falló: " + e.getMessage());
+            }
         }
 
         call.resolve();
