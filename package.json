@@ -1,0 +1,67 @@
+{
+  "name": "simple-pomodoro",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Simple Pomodoro — Temporizador Pomodoro minimalista Material 3 Expressive para Web, Windows y Android.",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "electron:start": "electron .",
+    "build:windows": "npm run build && electron-builder --win portable",
+    "android:sync": "npm run build && npx cap sync android",
+    "android:apk": "npm run android:sync && ./android/gradlew -p android assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/core": "^8.7.1",
+    "@capacitor/haptics": "^8.0.2",
+    "@capacitor/status-bar": "^8.0.4",
+    "@fontsource/plus-jakarta-sans": "^5.3.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.7.1",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "typescript": "^5.8.3",
+    "vite": "^6.4.6"
+  },
+  "build": {
+    "appId": "com.simplepomodoro.app",
+    "productName": "Simple Pomodoro",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "build/icon.png",
+        "to": "icon.png"
+      },
+      {
+        "from": "build/icon.ico",
+        "to": "icon.ico"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "Simple-Pomodoro-Windows.exe"
+    },
+    "portable": {
+      "artifactName": "Simple-Pomodoro-Windows.exe"
+    }
+  }
+}

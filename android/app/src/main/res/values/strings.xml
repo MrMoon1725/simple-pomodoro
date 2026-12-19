@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Simple Pomodoro</string>
+    <string name="title_activity_main">Simple Pomodoro</string>
+    <string name="package_name">com.simplepomodoro.app</string>
+    <string name="custom_url_scheme">com.simplepomodoro.app</string>
+</resources>

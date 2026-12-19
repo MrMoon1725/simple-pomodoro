@@ -1,0 +1,658 @@
+<!doctype html>
+<html lang="es" data-phase="focus">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <meta id="theme-color-meta" name="theme-color" content="#06140E" />
+    <meta
+      name="description"
+      content="Simple Pomodoro — Temporizador Pomodoro minimalista Material 3 Expressive para Web, Windows y Android."
+    />
+    <title>Simple Pomodoro</title>
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  </head>
+  <body>
+    <div id="app" class="app">
+      <header class="top-bar">
+        <h1 class="brand-mark">Simple Pomodoro</h1>
+        <nav class="top-actions" aria-label="Acciones rápidas">
+          <button
+            id="btn-download"
+            class="download-chip"
+            type="button"
+            aria-haspopup="dialog"
+            aria-label="Descargar para Android y Windows"
+            title="Descargar para Android y Windows"
+          >
+            <svg
+              class="download-chip-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 3v12" />
+              <path d="M7 10l5 5 5-5" />
+              <path d="M5 21h14" />
+            </svg>
+            <span class="download-chip-label">Descargar</span>
+          </button>
+
+          <button
+            id="btn-reset"
+            class="icon-btn"
+            type="button"
+            aria-label="Reiniciar fase (R)"
+            title="Reiniciar fase (R)"
+          >
+            <svg
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+              <path d="M3 3v5h5" />
+            </svg>
+          </button>
+
+          <button
+            id="btn-sound"
+            class="icon-btn"
+            type="button"
+            aria-label="Desactivar sonido"
+            aria-pressed="true"
+            title="Sonido activado"
+          >
+            <svg
+              id="icon-sound-on"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M11 5L6 9H3v6h3l5 4V5z" />
+              <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+              <path d="M19 5a10 10 0 0 1 0 14" />
+            </svg>
+            <svg
+              id="icon-sound-off"
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              hidden
+            >
+              <path d="M11 5L6 9H3v6h3l5 4V5z" />
+              <path d="M22 9l-6 6" />
+              <path d="M16 9l6 6" />
+            </svg>
+          </button>
+
+          <button
+            id="btn-pin"
+            class="icon-btn"
+            type="button"
+            aria-label="Siempre visible"
+            aria-pressed="false"
+            title="Siempre visible"
+            hidden
+          >
+            <svg
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 17v5" />
+              <path d="M9 10.8a2 2 0 0 1-1.1 1.8l-1.8.9A2 2 0 0 0 5 15.2V17h14v-1.8a2 2 0 0 0-1.1-1.7l-1.8-.9a2 2 0 0 1-1.1-1.8V6h1a1 1 0 0 0 0-2H8a1 1 0 0 0 0 2h1z" />
+            </svg>
+          </button>
+
+          <button
+            id="btn-settings"
+            class="icon-btn"
+            type="button"
+            aria-label="Abrir ajustes (,)"
+            aria-haspopup="dialog"
+            title="Ajustes (,)"
+          >
+            <svg
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+          </button>
+        </nav>
+      </header>
+
+      <main class="stage">
+        <div
+          id="phase-pill"
+          class="phase-pill"
+          role="status"
+          aria-live="polite"
+        >
+          ENFOQUE 1/4
+        </div>
+
+        <div
+          id="orb-stage"
+          class="orb-stage"
+          role="progressbar"
+          aria-label="Progreso de la fase actual"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="0"
+        >
+          <svg
+            id="orb-svg"
+            class="orb-svg"
+            viewBox="0 0 360 360"
+            aria-hidden="true"
+          >
+            <circle id="orb-halo" class="orb-halo" cx="180" cy="180" r="160" />
+            <circle class="orb-ripple orb-ripple-1" cx="180" cy="180" r="132" />
+            <circle class="orb-ripple orb-ripple-2" cx="180" cy="180" r="132" />
+            <circle class="orb-ripple orb-ripple-3" cx="180" cy="180" r="132" />
+            <path id="orb-track" class="orb-track" d="" />
+            <path id="orb-active" class="orb-active" d="" />
+          </svg>
+
+          <time
+            id="timer-display"
+            class="timer-display"
+            role="timer"
+            aria-live="off"
+          >
+            25:00
+          </time>
+        </div>
+
+        <div class="controls">
+          <div id="toggle-ripple-wrap" class="toggle-ripple-wrap">
+            <span class="btn-wave-ring btn-wave-1" aria-hidden="true"></span>
+            <span class="btn-wave-ring btn-wave-2" aria-hidden="true"></span>
+            <button
+              id="btn-toggle"
+              class="btn-pill btn-primary"
+              type="button"
+            >
+              <svg
+                id="icon-play"
+                class="btn-icon btn-icon-play"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path d="M7.5 5.2a1 1 0 0 1 1.52-.85l10.2 6.8a1 1 0 0 1 0 1.7l-10.2 6.8a1 1 0 0 1-1.52-.85V5.2z" />
+              </svg>
+              <svg
+                id="icon-pause"
+                class="btn-icon"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+                hidden
+              >
+                <rect x="6" y="4.5" width="4.2" height="15" rx="1.6" />
+                <rect x="13.8" y="4.5" width="4.2" height="15" rx="1.6" />
+              </svg>
+              <span id="btn-toggle-label">Iniciar</span>
+            </button>
+          </div>
+
+          <button
+            id="btn-next"
+            class="btn-pill btn-secondary"
+            type="button"
+          >
+            <svg
+              class="btn-icon"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path d="M5.5 5.5a1 1 0 0 1 1.55-.83l8.5 5.67v-4.84a1 1 0 1 1 2 0v13a1 1 0 1 1-2 0v-4.84l-8.5 5.67a1 1 0 0 1-1.55-.83V5.5z" />
+            </svg>
+            <span>Siguiente fase</span>
+          </button>
+        </div>
+
+        <footer class="cycle-footer" aria-label="Progreso del ciclo Pomodoro">
+          <div
+            id="segment-markers"
+            class="segment-markers"
+            role="group"
+            aria-label="Bloques de enfoque del ciclo"
+          >
+            <button
+              type="button"
+              class="segment-btn"
+              data-block="1"
+              data-state="active"
+              aria-label="Ir al bloque de enfoque 1"
+              aria-current="step"
+            >
+              <span class="segment-dot" aria-hidden="true"></span>
+            </button>
+            <button
+              type="button"
+              class="segment-btn"
+              data-block="2"
+              data-state="pending"
+              aria-label="Ir al bloque de enfoque 2"
+            >
+              <span class="segment-dot" aria-hidden="true"></span>
+            </button>
+            <button
+              type="button"
+              class="segment-btn"
+              data-block="3"
+              data-state="pending"
+              aria-label="Ir al bloque de enfoque 3"
+            >
+              <span class="segment-dot" aria-hidden="true"></span>
+            </button>
+            <button
+              type="button"
+              class="segment-btn"
+              data-block="4"
+              data-state="pending"
+              aria-label="Ir al bloque de enfoque 4"
+            >
+              <span class="segment-dot" aria-hidden="true"></span>
+            </button>
+          </div>
+          <p id="phase-caption" class="phase-caption">Sesión de enfoque</p>
+        </footer>
+      </main>
+    </div>
+
+    <dialog
+      id="settings-dialog"
+      class="settings-dialog"
+      aria-labelledby="settings-title"
+    >
+      <div class="dialog-inner">
+        <div class="dialog-header">
+          <h2 id="settings-title" class="dialog-title">Ajustes</h2>
+          <button
+            id="btn-close-settings"
+            class="icon-btn"
+            type="button"
+            aria-label="Cerrar ajustes"
+          >
+            <svg
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M18 6L6 18" />
+              <path d="M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <section class="settings-group" aria-label="Preajustes rápidos">
+          <p class="group-label">Preajustes</p>
+          <div class="presets-row">
+            <button
+              type="button"
+              class="preset-pill"
+              data-preset="classic"
+              data-focus="25"
+              data-short="5"
+              data-long="15"
+            >
+              <span class="preset-name">Clásico</span>
+              <span class="preset-meta">25/5/15</span>
+            </button>
+            <button
+              type="button"
+              class="preset-pill"
+              data-preset="deep"
+              data-focus="50"
+              data-short="10"
+              data-long="20"
+            >
+              <span class="preset-name">Profundo</span>
+              <span class="preset-meta">50/10/20</span>
+            </button>
+            <button
+              type="button"
+              class="preset-pill"
+              data-preset="sprint"
+              data-focus="15"
+              data-short="3"
+              data-long="10"
+            >
+              <span class="preset-name">Rápido</span>
+              <span class="preset-meta">15/3/10</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="settings-group" aria-label="Duración en minutos">
+          <p class="group-label">Duración (minutos)</p>
+
+          <div class="duration-row">
+            <label for="input-focus" class="duration-label">
+              <span class="phase-dot dot-focus" aria-hidden="true"></span>
+              Enfoque
+            </label>
+            <div class="stepper">
+              <button
+                type="button"
+                class="stepper-btn"
+                data-step-target="input-focus"
+                data-step-delta="-1"
+                aria-label="Restar 1 minuto a enfoque"
+              >
+                −
+              </button>
+              <input
+                id="input-focus"
+                class="duration-input"
+                type="number"
+                inputmode="numeric"
+                min="1"
+                max="180"
+                value="25"
+              />
+              <button
+                type="button"
+                class="stepper-btn"
+                data-step-target="input-focus"
+                data-step-delta="1"
+                aria-label="Sumar 1 minuto a enfoque"
+              >
+                +
+              </button>
+            </div>
+          </div>
+
+          <div class="duration-row">
+            <label for="input-short" class="duration-label">
+              <span class="phase-dot dot-short" aria-hidden="true"></span>
+              Descanso corto
+            </label>
+            <div class="stepper">
+              <button
+                type="button"
+                class="stepper-btn"
+                data-step-target="input-short"
+                data-step-delta="-1"
+                aria-label="Restar 1 minuto a descanso corto"
+              >
+                −
+              </button>
+              <input
+                id="input-short"
+                class="duration-input"
+                type="number"
+                inputmode="numeric"
+                min="1"
+                max="60"
+                value="5"
+              />
+              <button
+                type="button"
+                class="stepper-btn"
+                data-step-target="input-short"
+                data-step-delta="1"
+                aria-label="Sumar 1 minuto a descanso corto"
+              >
+                +
+              </button>
+            </div>
+          </div>
+
+          <div class="duration-row">
+            <label for="input-long" class="duration-label">
+              <span class="phase-dot dot-long" aria-hidden="true"></span>
+              Descanso largo
+            </label>
+            <div class="stepper">
+              <button
+                type="button"
+                class="stepper-btn"
+                data-step-target="input-long"
+                data-step-delta="-1"
+                aria-label="Restar 1 minuto a descanso largo"
+              >
+                −
+              </button>
+              <input
+                id="input-long"
+                class="duration-input"
+                type="number"
+                inputmode="numeric"
+                min="1"
+                max="90"
+                value="15"
+              />
+              <button
+                type="button"
+                class="stepper-btn"
+                data-step-target="input-long"
+                data-step-delta="1"
+                aria-label="Sumar 1 minuto a descanso largo"
+              >
+                +
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section class="settings-group" aria-label="Preferencias">
+          <div class="toggle-row">
+            <span id="label-autoadvance" class="toggle-label">Auto-avanzar fases</span>
+            <button
+              id="toggle-autoadvance"
+              class="switch"
+              type="button"
+              role="switch"
+              aria-checked="false"
+              aria-labelledby="label-autoadvance"
+            >
+              <span class="switch-thumb" aria-hidden="true"></span>
+            </button>
+          </div>
+
+          <div class="toggle-row">
+            <span id="label-sound" class="toggle-label">Sonido de aviso</span>
+            <button
+              id="toggle-sound"
+              class="switch"
+              type="button"
+              role="switch"
+              aria-checked="true"
+              aria-labelledby="label-sound"
+            >
+              <span class="switch-thumb" aria-hidden="true"></span>
+            </button>
+          </div>
+
+          <div class="toggle-row">
+            <span id="label-notifications" class="toggle-label">Notificaciones del temporizador</span>
+            <button
+              id="toggle-notifications"
+              class="switch"
+              type="button"
+              role="switch"
+              aria-checked="true"
+              aria-labelledby="label-notifications"
+            >
+              <span class="switch-thumb" aria-hidden="true"></span>
+            </button>
+          </div>
+
+          <div class="toggle-row">
+            <span id="label-haptics" class="toggle-label">Vibración háptica</span>
+            <button
+              id="toggle-haptics"
+              class="switch"
+              type="button"
+              role="switch"
+              aria-checked="true"
+              aria-labelledby="label-haptics"
+            >
+              <span class="switch-thumb" aria-hidden="true"></span>
+            </button>
+          </div>
+        </section>
+
+        <section class="settings-group shortcuts-group" aria-label="Atajos de teclado">
+          <p class="group-label">Atajos</p>
+          <div class="shortcuts-grid">
+            <div class="shortcut-item">
+              <kbd>Espacio</kbd>
+              <span>Iniciar / Pausar</span>
+            </div>
+            <div class="shortcut-item">
+              <kbd>N</kbd>
+              <span>Siguiente fase</span>
+            </div>
+            <div class="shortcut-item">
+              <kbd>R</kbd>
+              <span>Reiniciar</span>
+            </div>
+            <div class="shortcut-item">
+              <kbd>,</kbd>
+              <span>Ajustes</span>
+            </div>
+          </div>
+        </section>
+
+        <button
+          id="btn-done-settings"
+          class="btn-pill btn-primary dialog-done"
+          type="button"
+        >
+          Listo
+        </button>
+      </div>
+    </dialog>
+
+    <dialog
+      id="download-dialog"
+      class="settings-dialog download-dialog"
+      aria-labelledby="download-title"
+    >
+      <div class="dialog-inner">
+        <div class="dialog-header">
+          <h2 id="download-title" class="dialog-title">Descargar app</h2>
+          <button
+            id="btn-close-download"
+            class="icon-btn"
+            type="button"
+            aria-label="Cerrar descargas"
+          >
+            <svg
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M18 6L6 18" />
+              <path d="M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <p class="download-intro">
+          Instala <strong>Simple Pomodoro</strong> en tu dispositivo para tener notificaciones del temporizador a color y vibración háptica HD.
+        </p>
+
+        <div class="download-list">
+          <a
+            class="download-card-btn is-primary"
+            href="https://github.com/MrMoon1725/simple-pomodoro/releases/latest/download/Simple-Pomodoro-Android.apk"
+            target="_blank"
+            rel="noopener"
+            download="Simple-Pomodoro-Android.apk"
+          >
+            <span class="download-card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="currentColor" width="22" height="22">
+                <path d="M17.52 9.47l1.39-2.4a.5.5 0 0 0-.87-.5l-1.42 2.45a8.45 8.45 0 0 0-9.24 0L5.96 6.57a.5.5 0 0 0-.87.5l1.39 2.4A7.6 7.6 0 0 0 3 15.5h18a7.6 7.6 0 0 0-3.48-6.03zM8.5 13a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm7 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/>
+              </svg>
+            </span>
+            <span class="download-card-text">
+              <span class="download-card-title">Android (.apk)</span>
+              <span class="download-card-meta">Notificaciones a color · Háptica gota de agua</span>
+            </span>
+          </a>
+
+          <a
+            class="download-card-btn"
+            href="https://github.com/MrMoon1725/simple-pomodoro/releases/latest/download/Simple-Pomodoro-Windows.exe"
+            target="_blank"
+            rel="noopener"
+            download="Simple-Pomodoro-Windows.exe"
+          >
+            <span class="download-card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20">
+                <path d="M3 5.5l7.5-1v7H3v-6zm0 13l7.5 1v-7H3v6zm8.5-14.1L21 3v8.5h-9.5V4.4zm0 15.2L21 21v-8.5h-9.5v7.1z"/>
+              </svg>
+            </span>
+            <span class="download-card-text">
+              <span class="download-card-title">Windows (.exe portable)</span>
+              <span class="download-card-meta">Sin instalación · Bandeja en vivo y barra de tareas</span>
+            </span>
+          </a>
+        </div>
+
+        <a
+          class="download-repo-link"
+          href="https://github.com/MrMoon1725/simple-pomodoro/releases"
+          target="_blank"
+          rel="noopener"
+        >
+          Ver todas las versiones en GitHub ↗
+        </a>
+      </div>
+    </dialog>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

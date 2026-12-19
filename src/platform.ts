@@ -1,0 +1,301 @@
+import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
+import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
+import { StatusBar, Style } from '@capacitor/status-bar';
+import type { PhaseType } from './pomodoro';
+
+export type TimerRemoteAction = 'toggle' | 'next' | 'reset';
+
+export interface TimerNotificationPayload {
+  phase: PhaseType;
+  phaseLabel: string;
+  formattedTime: string;
+  remainingMs: number;
+  totalMs: number;
+  endTimestamp: number | null;
+  isRunning: boolean;
+  isAtStart: boolean;
+  progress: number;
+  soundEnabled: boolean;
+  notificationsEnabled: boolean;
+  autoAdvance: boolean;
+  nextLabel: string;
+  nextFormattedTime: string;
+}
+
+export interface PhaseCompleteNotificationPayload {
+  completedPhase: PhaseType;
+  completedLabel: string;
+  nextPhase: PhaseType;
+  nextLabel: string;
+  nextFormattedTime: string;
+  autoAdvance: boolean;
+  soundEnabled: boolean;
+  notificationsEnabled: boolean;
+  completionKey: string;
+}
+
+export interface PhaseThemeColors {
+  backgroundColor: string;
+  accentColor: string;
+}
+
+export const PHASE_THEMES: Record<PhaseType, PhaseThemeColors> = {
+  focus: { backgroundColor: '#06140E', accentColor: '#7CE8B5' },
+  shortBreak: { backgroundColor: '#1E0B08', accentColor: '#FF7058' },
+  longBreak: { backgroundColor: '#100C1F', accentColor: '#C8B6FF' },
+};
+
+export interface ElectronAPI {
+  isElectron: true;
+  getAlwaysOnTop: () => Promise<boolean>;
+  setAlwaysOnTop: (value: boolean) => Promise<boolean>;
+  toggleAlwaysOnTop: () => Promise<boolean>;
+  syncTimerState: (payload: TimerNotificationPayload) => void;
+  notifyPhaseComplete: (payload: PhaseCompleteNotificationPayload) => void;
+  clearTimerNotification: () => void;
+  setPhaseTheme: (theme: PhaseThemeColors) => void;
+  onTimerAction: (listener: (action: TimerRemoteAction) => void) => () => void;
+}
+
+interface NotificationPermissionStatus {
+  notifications?: 'prompt' | 'prompt-with-rationale' | 'granted' | 'denied';
+}
+
+interface TimerNotificationCapacitorPlugin {
+  checkPermissions: () => Promise<NotificationPermissionStatus>;
+  requestPermissions: () => Promise<NotificationPermissionStatus>;
+  updateTimer: (payload: TimerNotificationPayload) => Promise<void>;
+  showPhaseComplete: (payload: PhaseCompleteNotificationPayload) => Promise<void>;
+  clearTimer: () => Promise<void>;
+  addListener: (
+    eventName: 'timerAction',
+    listenerFunc: (event: { action?: string }) => void,
+  ) => Promise<PluginListenerHandle>;
+}
+
+interface WaterHapticsCapacitorPlugin {
+  dropletStart: () => Promise<void>;
+  dropletPause: () => Promise<void>;
+  tap: () => Promise<void>;
+  phaseSwitch: () => Promise<void>;
+  phaseComplete: () => Promise<void>;
+  setSystemPhaseColors: (colors: PhaseThemeColors) => Promise<void>;
+}
+
+const TimerNotification = registerPlugin<TimerNotificationCapacitorPlugin>('TimerNotification');
+const WaterHaptics = registerPlugin<WaterHapticsCapacitorPlugin>('WaterHaptics');
+
+declare global {
+  interface Window {
+    electronAPI?: ElectronAPI;
+  }
+}
+
+export function isElectron(): boolean {
+  return Boolean(window.electronAPI?.isElectron);
+}
+
+export function isCapacitorNative(): boolean {
+  return Capacitor.isNativePlatform();
+}
+
+export async function initPlatform(): Promise<{ alwaysOnTop: boolean }> {
+  let alwaysOnTop = false;
+
+  if (isElectron() && window.electronAPI) {
+    document.documentElement.classList.add('is-electron');
+    try {
+      alwaysOnTop = await window.electronAPI.getAlwaysOnTop();
+    } catch {
+      alwaysOnTop = false;
+    }
+  }
+
+  if (isCapacitorNative()) {
+    document.documentElement.classList.add('is-native');
+    try {
+      await StatusBar.setOverlaysWebView({ overlay: false });
+      await StatusBar.setBackgroundColor({ color: PHASE_THEMES.focus.backgroundColor });
+      await StatusBar.setStyle({ style: Style.Dark });
+      await WaterHaptics.setSystemPhaseColors(PHASE_THEMES.focus);
+    } catch {
+      // Ignorar si el plugin no está disponible en este entorno
+    }
+  }
+
+  return { alwaysOnTop };
+}
+
+export function applyPhaseTheme(phase: PhaseType): void {
+  const theme = PHASE_THEMES[phase];
+  const meta = document.getElementById('theme-color-meta');
+  if (meta) {
+    meta.setAttribute('content', theme.backgroundColor);
+  }
+
+  if (isElectron() && window.electronAPI) {
+    window.electronAPI.setPhaseTheme(theme);
+    return;
+  }
+
+  if (isCapacitorNative()) {
+    void WaterHaptics.setSystemPhaseColors(theme).catch(() => undefined);
+    void StatusBar.setBackgroundColor({ color: theme.backgroundColor }).catch(() => undefined);
+    void StatusBar.setStyle({ style: Style.Dark }).catch(() => undefined);
+  }
+}
+
+export function hapticDropletStart(enabled = true): void {
+  if (!enabled || !isCapacitorNative()) return;
+  void WaterHaptics.dropletStart().catch(() => {
+    void Haptics.impact({ style: ImpactStyle.Light }).catch(() => undefined);
+  });
+}
+
+export function hapticDropletPause(enabled = true): void {
+  if (!enabled || !isCapacitorNative()) return;
+  void WaterHaptics.dropletPause().catch(() => {
+    void Haptics.impact({ style: ImpactStyle.Light }).catch(() => undefined);
+  });
+}
+
+export function hapticTap(enabled = true): void {
+  if (!enabled || !isCapacitorNative()) return;
+  void WaterHaptics.tap().catch(() => {
+    void Haptics.impact({ style: ImpactStyle.Light }).catch(() => undefined);
+  });
+}
+
+export function hapticPhaseSwitch(enabled = true): void {
+  if (!enabled || !isCapacitorNative()) return;
+  void WaterHaptics.phaseSwitch().catch(() => {
+    void Haptics.impact({ style: ImpactStyle.Light }).catch(() => undefined);
+  });
+}
+
+export function hapticPhaseComplete(enabled = true): void {
+  if (!enabled || !isCapacitorNative()) return;
+  void WaterHaptics.phaseComplete().catch(() => {
+    void Haptics.notification({ type: NotificationType.Success }).catch(() => undefined);
+  });
+}
+
+export function hapticPhaseChange(enabled = true): void {
+  hapticPhaseSwitch(enabled);
+}
+
+export async function toggleAlwaysOnTop(): Promise<boolean> {
+  if (!isElectron() || !window.electronAPI) {
+    return false;
+  }
+  return window.electronAPI.toggleAlwaysOnTop();
+}
+
+export async function ensureNotificationPermission(): Promise<boolean> {
+  if (isElectron()) {
+    return true;
+  }
+
+  if (isCapacitorNative()) {
+    try {
+      const current = await TimerNotification.checkPermissions();
+      if (current.notifications === 'granted') {
+        return true;
+      }
+      const requested = await TimerNotification.requestPermissions();
+      return requested.notifications === 'granted';
+    } catch {
+      return false;
+    }
+  }
+
+  if (typeof window !== 'undefined' && 'Notification' in window) {
+    if (Notification.permission === 'granted') {
+      return true;
+    }
+    if (Notification.permission === 'default') {
+      try {
+        const result = await Notification.requestPermission();
+        return result === 'granted';
+      } catch {
+        return false;
+      }
+    }
+  }
+
+  return false;
+}
+
+export function syncTimerNotification(payload: TimerNotificationPayload): void {
+  if (isElectron() && window.electronAPI) {
+    window.electronAPI.syncTimerState(payload);
+    return;
+  }
+
+  if (isCapacitorNative()) {
+    void TimerNotification.updateTimer(payload).catch(() => undefined);
+  }
+}
+
+export function notifyPhaseComplete(payload: PhaseCompleteNotificationPayload): void {
+  if (isElectron() && window.electronAPI) {
+    window.electronAPI.notifyPhaseComplete(payload);
+    return;
+  }
+
+  if (isCapacitorNative()) {
+    void TimerNotification.showPhaseComplete(payload).catch(() => undefined);
+    return;
+  }
+
+  if (
+    payload.notificationsEnabled &&
+    typeof window !== 'undefined' &&
+    'Notification' in window &&
+    Notification.permission === 'granted'
+  ) {
+    const title =
+      payload.completedPhase === 'focus'
+        ? `¡${payload.completedLabel} completado!`
+        : payload.completedPhase === 'shortBreak'
+          ? '¡Descanso corto terminado!'
+          : '¡Descanso largo terminado!';
+    const body = `Siguiente: ${payload.nextLabel} (${payload.nextFormattedTime})${payload.autoAdvance ? ' · En curso' : ''}`;
+    try {
+      new Notification(title, {
+        body,
+        silent: !payload.soundEnabled,
+      });
+    } catch {
+      // Ignorar si el navegador restringe notificaciones
+    }
+  }
+}
+
+export function clearTimerNotification(): void {
+  if (isElectron() && window.electronAPI) {
+    window.electronAPI.clearTimerNotification();
+    return;
+  }
+
+  if (isCapacitorNative()) {
+    void TimerNotification.clearTimer().catch(() => undefined);
+  }
+}
+
+export function subscribeTimerRemoteActions(
+  handler: (action: TimerRemoteAction) => void,
+): void {
+  if (isElectron() && window.electronAPI) {
+    window.electronAPI.onTimerAction(handler);
+    return;
+  }
+
+  if (isCapacitorNative()) {
+    void TimerNotification.addListener('timerAction', (ev) => {
+      if (ev?.action === 'toggle' || ev?.action === 'next' || ev?.action === 'reset') {
+        handler(ev.action);
+      }
+    }).catch(() => undefined);
+  }
+}

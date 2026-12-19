@@ -1,0 +1,198 @@
+package com.horizonteminimal.pomodoro;
+
+import android.app.Notification;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ServiceInfo;
+import android.os.Build;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import androidx.annotation.Nullable;
+import androidx.core.app.NotificationManagerCompat;
+import androidx.core.app.ServiceCompat;
+
+public class TimerNotificationService extends Service {
+    static final String EXTRA_PHASE = "phase";
+    static final String EXTRA_PHASE_LABEL = "phaseLabel";
+    static final String EXTRA_REMAINING_MS = "remainingMs";
+    static final String EXTRA_TOTAL_MS = "totalMs";
+    static final String EXTRA_END_TIMESTAMP = "endTimestamp";
+    static final String EXTRA_IS_RUNNING = "isRunning";
+    static final String EXTRA_SOUND_ENABLED = "soundEnabled";
+    static final String EXTRA_AUTO_ADVANCE = "autoAdvance";
+    static final String EXTRA_NEXT_LABEL = "nextLabel";
+    static final String EXTRA_NEXT_FORMATTED_TIME = "nextFormattedTime";
+
+    private static volatile TimerNotificationService sInstance = null;
+
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private String phase = "focus";
+    private String phaseLabel = "ENFOQUE 1/4";
+    private long totalMs = 25L * 60_000L;
+    private long endTimestamp = 0L;
+    private boolean isRunning = false;
+    private boolean soundEnabled = true;
+    private boolean autoAdvance = false;
+    private String nextLabel = "DESCANSO CORTO";
+    private String nextFormattedTime = "05:00";
+
+    private final Runnable tickRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (!isRunning) {
+                return;
+            }
+            long left = Math.max(0L, endTimestamp - System.currentTimeMillis());
+            if (left <= 0L) {
+                TimerNotificationHelper.showPhaseComplete(
+                    TimerNotificationService.this,
+                    phase,
+                    phaseLabel,
+                    nextLabel,
+                    nextFormattedTime,
+                    autoAdvance,
+                    soundEnabled,
+                    String.valueOf(endTimestamp)
+                );
+                ServiceCompat.stopForeground(
+                    TimerNotificationService.this,
+                    ServiceCompat.STOP_FOREGROUND_REMOVE
+                );
+                stopSelf();
+                return;
+            }
+
+            if (TimerNotificationHelper.canPostNotifications(TimerNotificationService.this)) {
+                Notification updated = TimerNotificationHelper.buildTimerNotification(
+                    TimerNotificationService.this,
+                    phase,
+                    phaseLabel,
+                    left,
+                    totalMs,
+                    endTimestamp,
+                    true
+                );
+                try {
+                    NotificationManagerCompat.from(TimerNotificationService.this)
+                        .notify(TimerNotificationHelper.ONGOING_ID, updated);
+                } catch (SecurityException ignored) {
+                    // Permiso revocado en tiempo de ejecución
+                }
+            }
+
+            long delayMs = Math.max(250L, Math.min(1000L, left));
+            handler.postDelayed(this, delayMs);
+        }
+    };
+
+    static void stopAndClear(Context context) {
+        TimerNotificationService instance = sInstance;
+        if (instance != null) {
+            instance.isRunning = false;
+            instance.handler.removeCallbacks(instance.tickRunnable);
+            try {
+                ServiceCompat.stopForeground(instance, ServiceCompat.STOP_FOREGROUND_REMOVE);
+            } catch (Exception ignored) {
+                // Ignorar si ya no estaba en primer plano
+            }
+        }
+        context.stopService(new Intent(context, TimerNotificationService.class));
+        TimerNotificationHelper.cancelOngoing(context);
+    }
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        sInstance = this;
+        TimerNotificationHelper.ensureChannels(this);
+    }
+
+    @Override
+    public int onStartCommand(@Nullable Intent intent, int flags, int startId) {
+        if (intent == null) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+
+        handler.removeCallbacks(tickRunnable);
+
+        phase = intent.getStringExtra(EXTRA_PHASE);
+        if (phase == null) phase = "focus";
+        phaseLabel = intent.getStringExtra(EXTRA_PHASE_LABEL);
+        if (phaseLabel == null) phaseLabel = "ENFOQUE 1/4";
+
+        long remainingMs = Math.max(0L, intent.getLongExtra(EXTRA_REMAINING_MS, 0L));
+        totalMs = Math.max(1000L, intent.getLongExtra(EXTRA_TOTAL_MS, 25L * 60_000L));
+        long providedEnd = intent.getLongExtra(EXTRA_END_TIMESTAMP, 0L);
+        isRunning = intent.getBooleanExtra(EXTRA_IS_RUNNING, true);
+        endTimestamp = isRunning
+            ? (providedEnd > 0L ? providedEnd : System.currentTimeMillis() + remainingMs)
+            : 0L;
+        soundEnabled = intent.getBooleanExtra(EXTRA_SOUND_ENABLED, true);
+        autoAdvance = intent.getBooleanExtra(EXTRA_AUTO_ADVANCE, false);
+        nextLabel = intent.getStringExtra(EXTRA_NEXT_LABEL);
+        if (nextLabel == null) nextLabel = "Siguiente fase";
+        nextFormattedTime = intent.getStringExtra(EXTRA_NEXT_FORMATTED_TIME);
+        if (nextFormattedTime == null) nextFormattedTime = "";
+
+        long initialLeft = isRunning
+            ? Math.max(0L, endTimestamp - System.currentTimeMillis())
+            : remainingMs;
+        Notification notification = TimerNotificationHelper.buildTimerNotification(
+            this,
+            phase,
+            phaseLabel,
+            initialLeft,
+            totalMs,
+            endTimestamp,
+            isRunning
+        );
+
+        try {
+            int fgsType = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+                ? ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                : 0;
+            ServiceCompat.startForeground(this, TimerNotificationHelper.ONGOING_ID, notification, fgsType);
+        } catch (Exception ignored) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+
+        if (isRunning) {
+            handler.postDelayed(tickRunnable, Math.max(250L, Math.min(1000L, initialLeft)));
+        }
+        return START_NOT_STICKY;
+    }
+
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        isRunning = false;
+        handler.removeCallbacks(tickRunnable);
+        TimerNotificationHelper.cancelOngoing(this);
+        stopSelf();
+        super.onTaskRemoved(rootIntent);
+    }
+
+    @Override
+    public void onDestroy() {
+        isRunning = false;
+        handler.removeCallbacks(tickRunnable);
+        try {
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
+        } catch (Exception ignored) {
+            // Ignorar si ya fue detenido
+        }
+        if (sInstance == this) {
+            sInstance = null;
+        }
+        super.onDestroy();
+    }
+
+    @Nullable
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
+}
