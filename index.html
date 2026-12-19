@@ -85,29 +85,33 @@
             </svg>
           </button>
 
-          <button
-            id="btn-history"
-            class="icon-btn"
-            type="button"
-            aria-label="Abrir historial (H)"
-            aria-haspopup="dialog"
-            title="Historial (H)"
-          >
-            <svg
-              class="icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
+          <div id="history-ripple-wrap" class="icon-ripple-wrap">
+            <span class="icon-wave-ring icon-wave-1" aria-hidden="true"></span>
+            <span class="icon-wave-ring icon-wave-2" aria-hidden="true"></span>
+            <button
+              id="btn-history"
+              class="icon-btn"
+              type="button"
+              aria-label="Abrir historial (H)"
+              aria-haspopup="dialog"
+              title="Historial (H)"
             >
-              <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-              <path d="M3 3v5h5" />
-              <path d="M12 7v5l3 2" />
-            </svg>
-          </button>
+              <svg
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                <path d="M3 3v5h5" />
+                <path d="M12 7v5l3 2" />
+              </svg>
+            </button>
+          </div>
 
           <button
             id="btn-pin"
@@ -898,7 +902,7 @@
               <p class="group-label">Acerca de</p>
               <div class="about-row">
                 <span>Simple Pomodoro</span>
-                <span class="about-version">v2.3.2</span>
+                <span class="about-version">v2.4.0</span>
               </div>
             </section>
           </div>
@@ -957,16 +961,16 @@
 
         <div class="history-stats" aria-label="Resumen de progreso">
           <div class="history-stat-card">
-            <p id="stat-today-focus" class="history-stat-value">0 min</p>
-            <p class="history-stat-label">Hoy</p>
+            <p id="stat-focus-minutes" class="history-stat-value">0 min</p>
+            <p class="history-stat-label">Concentración</p>
           </div>
           <div class="history-stat-card">
-            <p id="stat-today-completed" class="history-stat-value">0</p>
-            <p class="history-stat-label">Completados</p>
+            <p id="stat-break-minutes" class="history-stat-value">0 min</p>
+            <p class="history-stat-label">Pausas</p>
           </div>
           <div class="history-stat-card">
-            <p id="stat-total-focus" class="history-stat-value">0 min</p>
-            <p class="history-stat-label">Total enfoque</p>
+            <p id="stat-skipped-count" class="history-stat-value">0</p>
+            <p class="history-stat-label">Saltadas</p>
           </div>
         </div>
 

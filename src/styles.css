@@ -125,8 +125,8 @@ button {
 /* Barra superior discreta */
 .top-bar {
   width: 100%;
-  height: 56px;
-  min-height: 56px;
+  height: 62px;
+  min-height: 62px;
   padding: 0 20px;
   display: flex;
   align-items: center;
@@ -151,12 +151,12 @@ html.is-electron .icon-btn {
 
 .brand-mark {
   margin: 0;
-  font-size: 0.75rem;
+  font-size: 0.86rem;
   font-weight: 700;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--phase-color);
-  opacity: 0.85;
+  opacity: 0.88;
   white-space: nowrap;
   transition: color 360ms ease;
 }
@@ -164,7 +164,7 @@ html.is-electron .icon-btn {
 .top-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 12px;
 }
 
 .icon-btn {
@@ -184,6 +184,11 @@ html.is-electron .icon-btn {
     color 140ms ease,
     border-color 140ms ease,
     transform 120ms ease;
+}
+
+.top-bar .icon-btn {
+  width: 48px;
+  height: 48px;
 }
 
 .icon-btn:hover {
@@ -208,6 +213,11 @@ html.is-electron .icon-btn {
   width: 20px;
   height: 20px;
   display: block;
+}
+
+.top-bar .icon {
+  width: 23px;
+  height: 23px;
 }
 
 /* Escenario central Propuesta 2: Orbe Fluido Material 3 Expressive */
@@ -950,6 +960,10 @@ html.is-electron .icon-btn {
   animation: gearDropSpin 460ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
+#history-ripple-wrap.is-rippling .icon {
+  animation: historyDropSpin 460ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
 .icon-ripple-wrap.is-returning .icon-wave-1 {
   animation: iconWaveIn 320ms cubic-bezier(0.35, 0, 0.2, 1) forwards;
 }
@@ -997,11 +1011,25 @@ html.is-electron .icon-btn {
   }
 }
 
-#settings-dialog[open].is-opening {
+@keyframes historyDropSpin {
+  0% {
+    transform: scale(0.84) rotate(0deg);
+  }
+  65% {
+    transform: scale(1.14) rotate(-42deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+#settings-dialog[open].is-opening,
+#history-dialog[open].is-opening {
   animation: dialogDropOpen 340ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
 }
 
-#settings-dialog[open].is-closing {
+#settings-dialog[open].is-closing,
+#history-dialog[open].is-closing {
   animation: dialogDropClose 200ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
 
@@ -1955,12 +1983,12 @@ html.is-native .settings-dialog {
   }
 
   .brand-mark {
-    font-size: 0.68rem;
-    letter-spacing: 0.12em;
+    font-size: 0.8rem;
+    letter-spacing: 0.13em;
   }
 
   .top-actions {
-    gap: 2px;
+    gap: 10px;
   }
 
   .stage {

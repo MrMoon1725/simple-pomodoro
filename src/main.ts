@@ -69,7 +69,7 @@ import {
   type TimerNotificationPayload,
 } from './platform';
 
-const APP_VERSION = '2.3.2';
+const APP_VERSION = '2.4.0';
 initLogger(APP_VERSION, getPlatformName());
 
 function getEl<T extends HTMLElement | SVGElement>(id: string): T {
@@ -93,6 +93,7 @@ const btnReset = getEl<HTMLButtonElement>('btn-reset');
 const btnDownload = getEl<HTMLButtonElement>('btn-download');
 const btnSound = getEl<HTMLButtonElement>('btn-sound');
 const btnHistory = getEl<HTMLButtonElement>('btn-history');
+const historyRippleWrap = getEl<HTMLElement>('history-ripple-wrap');
 const iconSoundOn = getEl<SVGElement>('icon-sound-on');
 const iconSoundOff = getEl<SVGElement>('icon-sound-off');
 const btnPin = getEl<HTMLButtonElement>('btn-pin');
@@ -116,9 +117,9 @@ const btnClearHistory = getEl<HTMLButtonElement>('btn-clear-history');
 const historyStageDot = getEl<HTMLElement>('history-stage-dot');
 const historyStageLabel = getEl<HTMLElement>('history-stage-label');
 const historyStageMeta = getEl<HTMLElement>('history-stage-meta');
-const statTodayFocus = getEl<HTMLElement>('stat-today-focus');
-const statTodayCompleted = getEl<HTMLElement>('stat-today-completed');
-const statTotalFocus = getEl<HTMLElement>('stat-total-focus');
+const statFocusMinutes = getEl<HTMLElement>('stat-focus-minutes');
+const statBreakMinutes = getEl<HTMLElement>('stat-break-minutes');
+const statSkippedCount = getEl<HTMLElement>('stat-skipped-count');
 const historyList = getEl<HTMLElement>('history-list');
 const historyEmpty = getEl<HTMLElement>('history-empty');
 const historyFilterButtons = Array.from(
@@ -176,6 +177,9 @@ let alarmEnterTimer: number | null = null;
 let alarmDismissTimer: number | null = null;
 let alarmRevealTimer: number | null = null;
 let renderedSessionCount = 0;
+let historyRippleTimer: number | null = null;
+let historyOpenTimer: number | null = null;
+let historyCloseTimer: number | null = null;
 let settingsRippleTimer: number | null = null;
 let settingsOpenTimer: number | null = null;
 let settingsCloseTimer: number | null = null;
@@ -430,9 +434,9 @@ function renderHistoryDialog(): void {
   renderHistoryStage(snap, formatTime(snap.remainingMs));
 
   const stats = computeHistoryStats(historyEntries);
-  statTodayFocus.textContent = formatDurationCompact(stats.todayFocusSeconds);
-  statTodayCompleted.textContent = String(stats.todayCompletedFocus);
-  statTotalFocus.textContent = formatDurationCompact(stats.totalFocusSeconds);
+  statFocusMinutes.textContent = formatDurationCompact(stats.totalFocusSeconds);
+  statBreakMinutes.textContent = formatDurationCompact(stats.totalBreakSeconds);
+  statSkippedCount.textContent = String(stats.totalSkipped);
 
   for (const btn of historyFilterButtons) {
     const active = btn.dataset.filter === historyFilter;
@@ -517,19 +521,67 @@ function resetClearHistoryConfirm(): void {
   btnClearHistory.textContent = 'Limpiar';
 }
 
+function triggerHistoryRipple(mode: 'is-rippling' | 'is-returning'): void {
+  if (historyRippleTimer !== null) {
+    window.clearTimeout(historyRippleTimer);
+    historyRippleTimer = null;
+  }
+  historyRippleWrap.classList.remove('is-rippling', 'is-returning');
+  void historyRippleWrap.getBoundingClientRect();
+  historyRippleWrap.classList.add(mode);
+  historyRippleTimer = window.setTimeout(
+    () => {
+      historyRippleWrap.classList.remove('is-rippling', 'is-returning');
+      historyRippleTimer = null;
+    },
+    mode === 'is-rippling' ? 760 : 340,
+  );
+}
+
 function openHistory(): void {
+  if (historyCloseTimer !== null) {
+    window.clearTimeout(historyCloseTimer);
+    historyCloseTimer = null;
+  }
+  if (historyOpenTimer !== null) {
+    window.clearTimeout(historyOpenTimer);
+    historyOpenTimer = null;
+  }
   resetClearHistoryConfirm();
   renderHistoryDialog();
+  triggerHistoryRipple('is-rippling');
+  historyDialog.classList.remove('is-closing', 'is-opening');
   if (!historyDialog.open) {
     historyDialog.showModal();
   }
+  void historyDialog.getBoundingClientRect();
+  historyDialog.classList.add('is-opening');
+  historyOpenTimer = window.setTimeout(() => {
+    historyDialog.classList.remove('is-opening');
+    historyOpenTimer = null;
+  }, 360);
 }
 
 function closeHistory(): void {
-  resetClearHistoryConfirm();
-  if (historyDialog.open) {
-    historyDialog.close();
+  if (!historyDialog.open || historyCloseTimer !== null) {
+    return;
   }
+  if (historyOpenTimer !== null) {
+    window.clearTimeout(historyOpenTimer);
+    historyOpenTimer = null;
+  }
+  resetClearHistoryConfirm();
+  triggerHistoryRipple('is-returning');
+  historyDialog.classList.remove('is-opening');
+  void historyDialog.getBoundingClientRect();
+  historyDialog.classList.add('is-closing');
+  historyCloseTimer = window.setTimeout(() => {
+    historyCloseTimer = null;
+    historyDialog.classList.remove('is-closing');
+    if (historyDialog.open) {
+      historyDialog.close();
+    }
+  }, 190);
 }
 
 function clearAlarmAnimTimers(): void {
@@ -765,18 +817,16 @@ function handleNextPhase(): void {
   unlockAudio();
   const settings = engine.getSettings();
   const beforeSnap = engine.getSnapshot();
-  const elapsedSec = Math.round((beforeSnap.totalMs - beforeSnap.remainingMs) / 1000);
-  if (elapsedSec >= 1) {
-    historyEntries = recordHistoryEntry({
-      timestamp: Date.now(),
-      phase: beforeSnap.step.type,
-      phaseLabel: beforeSnap.step.label,
-      focusBlock: beforeSnap.step.focusBlock,
-      plannedSeconds: Math.round(beforeSnap.totalMs / 1000),
-      elapsedSeconds: elapsedSec,
-      outcome: 'skipped',
-    });
-  }
+  const elapsedSec = Math.max(0, Math.round((beforeSnap.totalMs - beforeSnap.remainingMs) / 1000));
+  historyEntries = recordHistoryEntry({
+    timestamp: Date.now(),
+    phase: beforeSnap.step.type,
+    phaseLabel: beforeSnap.step.label,
+    focusBlock: beforeSnap.step.focusBlock,
+    plannedSeconds: Math.round(beforeSnap.totalMs / 1000),
+    elapsedSeconds: elapsedSec,
+    outcome: 'skipped',
+  });
 
   hapticPhaseSwitch(settings.hapticsEnabled);
   engine.nextPhase(Date.now(), true);
@@ -1005,7 +1055,7 @@ btnSettings.addEventListener('click', () => {
 });
 
 btnHistory.addEventListener('click', () => {
-  hapticTap(engine.getSettings().hapticsEnabled);
+  hapticDropletStart(engine.getSettings().hapticsEnabled);
   openHistory();
 });
 

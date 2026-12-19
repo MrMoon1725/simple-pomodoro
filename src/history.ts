@@ -17,6 +17,8 @@ export interface HistoryStats {
   todayFocusSeconds: number;
   todayCompletedFocus: number;
   totalFocusSeconds: number;
+  totalBreakSeconds: number;
+  totalSkipped: number;
   totalCompleted: number;
 }
 
@@ -160,11 +162,15 @@ export function computeHistoryStats(
   let todayFocusSeconds = 0;
   let todayCompletedFocus = 0;
   let totalFocusSeconds = 0;
+  let totalBreakSeconds = 0;
+  let totalSkipped = 0;
   let totalCompleted = 0;
 
   for (const entry of entries) {
     if (entry.outcome === 'completed') {
       totalCompleted += 1;
+    } else if (entry.outcome === 'skipped') {
+      totalSkipped += 1;
     }
     if (entry.phase === 'focus') {
       totalFocusSeconds += entry.elapsedSeconds;
@@ -174,6 +180,8 @@ export function computeHistoryStats(
           todayCompletedFocus += 1;
         }
       }
+    } else {
+      totalBreakSeconds += entry.elapsedSeconds;
     }
   }
 
@@ -181,12 +189,17 @@ export function computeHistoryStats(
     todayFocusSeconds,
     todayCompletedFocus,
     totalFocusSeconds,
+    totalBreakSeconds,
+    totalSkipped,
     totalCompleted,
   };
 }
 
 export function formatDurationCompact(seconds: number): string {
   const safe = Math.max(0, Math.round(seconds));
+  if (safe === 0) {
+    return '0 min';
+  }
   if (safe < 60) {
     return `${safe} s`;
   }
