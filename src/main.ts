@@ -69,7 +69,7 @@ import {
   type TimerNotificationPayload,
 } from './platform';
 
-const APP_VERSION = '2.3.1';
+const APP_VERSION = '2.3.2';
 initLogger(APP_VERSION, getPlatformName());
 
 function getEl<T extends HTMLElement | SVGElement>(id: string): T {
@@ -80,15 +80,8 @@ function getEl<T extends HTMLElement | SVGElement>(id: string): T {
   return el as unknown as T;
 }
 
-const PHASE_CAPTIONS: Record<PhaseType, string> = {
-  focus: 'Sesión de enfoque',
-  shortBreak: 'Pausa breve',
-  longBreak: 'Tiempo para desconectar',
-};
-
 const root = document.documentElement;
 const phasePill = getEl<HTMLElement>('phase-pill');
-const phaseCaption = getEl<HTMLElement>('phase-caption');
 const orbStage = getEl<HTMLElement>('orb-stage');
 const orbTrack = getEl<SVGPathElement>('orb-track');
 const orbActive = getEl<SVGPathElement>('orb-active');
@@ -318,7 +311,6 @@ function render(): void {
 
   root.setAttribute('data-phase', snap.step.type);
   phasePill.textContent = snap.step.label;
-  phaseCaption.textContent = PHASE_CAPTIONS[snap.step.type];
   timerDisplay.textContent = formatted;
 
   if (snap.step.type !== lastAppliedPhase) {

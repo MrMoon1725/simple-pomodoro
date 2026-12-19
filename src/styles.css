@@ -840,15 +840,6 @@ html.is-electron .icon-btn {
   opacity: 1;
 }
 
-.phase-caption {
-  margin: 0;
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--text-muted);
-  letter-spacing: 0.01em;
-  transition: color 320ms ease;
-}
-
 .cycle-reset-btn {
   height: 40px;
   padding: 0 16px;
