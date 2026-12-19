@@ -14,6 +14,7 @@ export interface PomodoroSettings {
   longBreakMinutes: number;
   autoAdvance: boolean;
   soundEnabled: boolean;
+  soundVolume: number;
   notificationsEnabled: boolean;
   hapticsEnabled: boolean;
 }
@@ -60,6 +61,7 @@ export const DEFAULT_SETTINGS: Readonly<PomodoroSettings> = {
   longBreakMinutes: 15,
   autoAdvance: false,
   soundEnabled: true,
+  soundVolume: 85,
   notificationsEnabled: true,
   hapticsEnabled: true,
 };
@@ -132,6 +134,12 @@ export function sanitizeSettings(raw: Partial<PomodoroSettings> | null | undefin
       typeof raw?.autoAdvance === 'boolean' ? raw.autoAdvance : DEFAULT_SETTINGS.autoAdvance,
     soundEnabled:
       typeof raw?.soundEnabled === 'boolean' ? raw.soundEnabled : DEFAULT_SETTINGS.soundEnabled,
+    soundVolume: clampDuration(
+      raw?.soundVolume,
+      0,
+      100,
+      DEFAULT_SETTINGS.soundVolume,
+    ),
     notificationsEnabled:
       typeof raw?.notificationsEnabled === 'boolean'
         ? raw.notificationsEnabled

@@ -512,6 +512,23 @@
             </button>
           </div>
 
+          <div id="volume-row" class="volume-row">
+            <div class="volume-header">
+              <label for="input-volume" class="toggle-label">Volumen</label>
+              <span id="volume-value" class="volume-value">85%</span>
+            </div>
+            <input
+              id="input-volume"
+              class="volume-slider"
+              type="range"
+              min="0"
+              max="100"
+              step="1"
+              value="85"
+              aria-label="Volumen del sonido"
+            />
+          </div>
+
           <div class="toggle-row">
             <span id="label-notifications" class="toggle-label">Notificaciones del temporizador</span>
             <button

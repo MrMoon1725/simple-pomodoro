@@ -10,6 +10,7 @@ import {
   playPhaseTransitionSound,
   playResetSound,
   playStartSound,
+  setSoundVolume,
   unlockAudio,
 } from './audio';
 import { FluidOrbController } from './fluidOrb';
@@ -101,6 +102,9 @@ const stepperButtons = Array.from(
 );
 const toggleAutoAdvance = getEl<HTMLButtonElement>('toggle-autoadvance');
 const toggleSound = getEl<HTMLButtonElement>('toggle-sound');
+const volumeRow = getEl<HTMLElement>('volume-row');
+const inputVolume = getEl<HTMLInputElement>('input-volume');
+const volumeValue = getEl<HTMLElement>('volume-value');
 const toggleNotifications = getEl<HTMLButtonElement>('toggle-notifications');
 const toggleHaptics = getEl<HTMLButtonElement>('toggle-haptics');
 
@@ -246,6 +250,10 @@ function renderSettingsControls(settings: PomodoroSettings): void {
   toggleNotifications.setAttribute('aria-checked', String(settings.notificationsEnabled));
   toggleHaptics.setAttribute('aria-checked', String(settings.hapticsEnabled));
   renderSoundState(settings.soundEnabled);
+  inputVolume.value = String(settings.soundVolume);
+  volumeValue.textContent = `${settings.soundVolume}%`;
+  inputVolume.style.setProperty('--volume-pct', `${settings.soundVolume}%`);
+  volumeRow.classList.toggle('is-muted', !settings.soundEnabled || settings.soundVolume === 0);
 
   for (const btn of presetButtons) {
     const f = Number(btn.dataset.focus);
@@ -263,6 +271,7 @@ function renderSettingsControls(settings: PomodoroSettings): void {
 function applySettings(partial: Partial<PomodoroSettings>): void {
   const updated = engine.updateSettings(partial);
   saveSettings(updated);
+  setSoundVolume(updated.soundVolume);
   renderSettingsControls(updated);
   render();
 }
@@ -504,6 +513,23 @@ toggleSound.addEventListener('click', () => {
   applySettings({ soundEnabled: !engine.getSettings().soundEnabled });
 });
 
+inputVolume.addEventListener('input', () => {
+  const val = clampDuration(inputVolume.value, 0, 100, 85);
+  setSoundVolume(val);
+  applySettings({
+    soundVolume: val,
+    ...(val > 0 && !engine.getSettings().soundEnabled ? { soundEnabled: true } : {}),
+  });
+});
+
+inputVolume.addEventListener('change', () => {
+  const val = Number(inputVolume.value);
+  if (val > 0 && engine.getSettings().soundEnabled) {
+    unlockAudio();
+    playStartSound();
+  }
+});
+
 toggleNotifications.addEventListener('click', () => {
   hapticTap(engine.getSettings().hapticsEnabled);
   const nextEnabled = !engine.getSettings().notificationsEnabled;
@@ -606,6 +632,7 @@ async function bootstrap(): Promise<void> {
     }
   });
 
+  setSoundVolume(engine.getSettings().soundVolume);
   renderSettingsControls(engine.getSettings());
   render();
 }

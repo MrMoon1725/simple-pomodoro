@@ -2,7 +2,14 @@ import type { PhaseType } from './pomodoro';
 
 let audioCtx: AudioContext | null = null;
 let inputBus: GainNode | null = null;
+let masterGain: GainNode | null = null;
+let currentVolumePercent = 85;
 let cachedNoiseBuffer: AudioBuffer | null = null;
+
+function volumeToGain(percent: number): number {
+  const clamped = Math.max(0, Math.min(100, Number.isFinite(percent) ? percent : 85));
+  return (clamped / 100) * 1.9;
+}
 
 function createVelvetChamberIR(ctx: AudioContext, seconds = 0.58): AudioBuffer {
   const sr = ctx.sampleRate;
@@ -95,9 +102,16 @@ function ensureAudio(): AudioContext | null {
     glueComp.attack.value = 0.008;
     glueComp.release.value = 0.18;
 
-    // Equivalente a 70% × 0.92 del probador
-    const masterGain = audioCtx.createGain();
-    masterGain.gain.value = 0.65;
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = volumeToGain(currentVolumePercent);
+
+    // Limitador suave de salida para mantener buen volumen sin distorsión
+    const limiter = audioCtx.createDynamicsCompressor();
+    limiter.threshold.value = -3;
+    limiter.knee.value = 6;
+    limiter.ratio.value = 12;
+    limiter.attack.value = 0.003;
+    limiter.release.value = 0.12;
 
     inputBus.connect(dryGain);
     dryGain.connect(warmthLP);
@@ -110,9 +124,18 @@ function ensureAudio(): AudioContext | null {
     warmthLP.connect(harshCut);
     harshCut.connect(glueComp);
     glueComp.connect(masterGain);
-    masterGain.connect(audioCtx.destination);
+    masterGain.connect(limiter);
+    limiter.connect(audioCtx.destination);
   }
   return audioCtx;
+}
+
+export function setSoundVolume(percent: number): void {
+  const clamped = Math.max(0, Math.min(100, Number.isFinite(percent) ? Math.round(percent) : 85));
+  currentVolumePercent = clamped;
+  if (masterGain && audioCtx) {
+    masterGain.gain.setTargetAtTime(volumeToGain(clamped), audioCtx.currentTime, 0.02);
+  }
 }
 
 function getReadyAudio(): { ctx: AudioContext; bus: GainNode } | null {
