@@ -69,7 +69,7 @@ import {
   type TimerNotificationPayload,
 } from './platform';
 
-const APP_VERSION = '2.3.0';
+const APP_VERSION = '2.3.1';
 initLogger(APP_VERSION, getPlatformName());
 
 function getEl<T extends HTMLElement | SVGElement>(id: string): T {
@@ -161,6 +161,9 @@ const volumeRow = getEl<HTMLElement>('volume-row');
 const inputVolume = getEl<HTMLInputElement>('input-volume');
 const volumeValue = getEl<HTMLElement>('volume-value');
 const toggleRepeatAlarm = getEl<HTMLButtonElement>('toggle-repeat-alarm');
+const repeatAlarmHint = getEl<HTMLElement>('repeat-alarm-hint');
+const repeatCountRow = getEl<HTMLElement>('repeat-count-row');
+const inputAlarmRepeats = getEl<HTMLInputElement>('input-alarm-repeats');
 const toggleNotifications = getEl<HTMLButtonElement>('toggle-notifications');
 const toggleHaptics = getEl<HTMLButtonElement>('toggle-haptics');
 const toggleAlarmHaptics = getEl<HTMLButtonElement>('toggle-alarm-haptics');
@@ -171,7 +174,6 @@ const diagnosticsStatus = getEl<HTMLElement>('diagnostics-status');
 const engine = new PomodoroEngine(loadSettings());
 const fluidOrb = new FluidOrbController(orbStage, orbTrack, orbActive);
 
-const MAX_ALARM_REPEATS = 15;
 const ALARM_REPEAT_INTERVAL_MS = 4000;
 
 let isAlarmRinging = false;
@@ -223,6 +225,7 @@ function buildTimerNotificationPayload(
     progress: snap.progress,
     soundEnabled: settings.soundEnabled,
     repeatAlarm: settings.repeatAlarm,
+    alarmRepeatCount: settings.alarmRepeatCount,
     soundVolume: settings.soundVolume,
     notificationsEnabled: settings.notificationsEnabled,
     alarmHapticsEnabled: settings.alarmHapticsEnabled,
@@ -251,7 +254,7 @@ function syncNotification(snap: PomodoroSnapshot, formatted: string, force = fal
     const timeToken = snap.isRunning
       ? String(snap.endTimestamp ?? '')
       : String(Math.ceil(snap.remainingMs / 1000));
-    const key = `${snap.stepIndex}|${snap.isRunning}|${isAtStart}|${isAlarmRinging}|${timeToken}|${settings.notificationsEnabled}|${settings.soundEnabled}|${settings.repeatAlarm}|${settings.soundVolume}|${settings.alarmHapticsEnabled}|${settings.autoAdvance}`;
+    const key = `${snap.stepIndex}|${snap.isRunning}|${isAtStart}|${isAlarmRinging}|${timeToken}|${settings.notificationsEnabled}|${settings.soundEnabled}|${settings.repeatAlarm}|${settings.alarmRepeatCount}|${settings.soundVolume}|${settings.alarmHapticsEnabled}|${settings.autoAdvance}`;
     if (force || key !== lastNativeSyncKey) {
       lastNativeSyncKey = key;
       syncTimerNotification(buildTimerNotificationPayload(snap, formatted));
@@ -381,6 +384,9 @@ function renderSettingsControls(settings: PomodoroSettings): void {
   toggleAlarmHaptics.setAttribute('aria-checked', String(settings.alarmHapticsEnabled));
   renderSoundState(settings.soundEnabled);
   toggleRepeatAlarm.setAttribute('aria-checked', String(settings.repeatAlarm));
+  inputAlarmRepeats.value = String(settings.alarmRepeatCount);
+  repeatAlarmHint.textContent = `Hasta ${settings.alarmRepeatCount} veces o hasta detenerla`;
+  repeatCountRow.classList.toggle('is-muted', !settings.repeatAlarm);
   inputVolume.value = String(settings.soundVolume);
   volumeValue.textContent = `${settings.soundVolume}%`;
   inputVolume.style.setProperty('--volume-pct', `${settings.soundVolume}%`);
@@ -650,7 +656,7 @@ function startRepeatingAlarm(
         stopRepeatingAlarm(true);
         return;
       }
-      if (alarmRepeatCount >= MAX_ALARM_REPEATS) {
+      if (alarmRepeatCount >= engine.getSettings().alarmRepeatCount) {
         stopRepeatingAlarm(true);
         return;
       }
@@ -689,6 +695,7 @@ function syncFrame(): void {
       if (shouldSound || shouldVibrate) {
         playNativeAlarm({
           repeat: settings.repeatAlarm,
+          maxRepeats: settings.alarmRepeatCount,
           volume: shouldSound ? settings.soundVolume : 0,
           vibrate: shouldVibrate,
           completionKey,
@@ -1101,6 +1108,13 @@ inputLong.addEventListener('change', () => readDurationInput(inputLong, 'longBre
 inputSessions.addEventListener('change', () =>
   readDurationInput(inputSessions, 'sessionsBeforeLongBreak'),
 );
+inputAlarmRepeats.addEventListener('change', () => {
+  const limits = DURATION_LIMITS.alarmRepeatCount;
+  const fallback = engine.getSettings().alarmRepeatCount;
+  const clamped = clampDuration(inputAlarmRepeats.value, limits.min, limits.max, fallback);
+  inputAlarmRepeats.value = String(clamped);
+  applySettings({ alarmRepeatCount: clamped, repeatAlarm: true });
+});
 
 for (const btn of stepperButtons) {
   btn.addEventListener('click', () => {
@@ -1141,6 +1155,14 @@ for (const btn of stepperButtons) {
         4,
       );
       applySettings({ sessionsBeforeLongBreak: next });
+    } else if (targetId === 'input-alarm-repeats') {
+      const next = clampDuration(
+        engine.getSettings().alarmRepeatCount + delta,
+        DURATION_LIMITS.alarmRepeatCount.min,
+        DURATION_LIMITS.alarmRepeatCount.max,
+        15,
+      );
+      applySettings({ alarmRepeatCount: next, repeatAlarm: true });
     }
   });
 }
@@ -1259,6 +1281,7 @@ async function buildCurrentDiagnosticReport(): Promise<string> {
       soundEnabled: settings.soundEnabled,
       soundVolume: settings.soundVolume,
       repeatAlarm: settings.repeatAlarm,
+      alarmRepeatCount: settings.alarmRepeatCount,
       notificationsEnabled: settings.notificationsEnabled,
       hapticsEnabled: settings.hapticsEnabled,
       alarmHapticsEnabled: settings.alarmHapticsEnabled,

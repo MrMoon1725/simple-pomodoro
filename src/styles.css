@@ -1184,6 +1184,14 @@ html.is-native .settings-dialog {
   font-weight: 700;
 }
 
+.repeat-count-row {
+  transition: opacity 180ms ease;
+}
+
+.repeat-count-row.is-muted {
+  opacity: 0.48;
+}
+
 .settings-group {
   display: flex;
   flex-direction: column;

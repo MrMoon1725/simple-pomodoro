@@ -17,6 +17,7 @@ export interface PomodoroSettings {
   soundEnabled: boolean;
   soundVolume: number;
   repeatAlarm: boolean;
+  alarmRepeatCount: number;
   notificationsEnabled: boolean;
   hapticsEnabled: boolean;
   alarmHapticsEnabled: boolean;
@@ -57,6 +58,7 @@ export const DURATION_LIMITS = {
   shortBreakMinutes: { min: 1, max: 60 },
   longBreakMinutes: { min: 1, max: 90 },
   sessionsBeforeLongBreak: { min: 2, max: 8 },
+  alarmRepeatCount: { min: 2, max: 60 },
 } as const;
 
 export const DEFAULT_SETTINGS: Readonly<PomodoroSettings> = {
@@ -68,6 +70,7 @@ export const DEFAULT_SETTINGS: Readonly<PomodoroSettings> = {
   soundEnabled: true,
   soundVolume: 85,
   repeatAlarm: false,
+  alarmRepeatCount: 15,
   notificationsEnabled: true,
   hapticsEnabled: true,
   alarmHapticsEnabled: true,
@@ -174,6 +177,12 @@ export function sanitizeSettings(raw: Partial<PomodoroSettings> | null | undefin
     ),
     repeatAlarm:
       typeof raw?.repeatAlarm === 'boolean' ? raw.repeatAlarm : DEFAULT_SETTINGS.repeatAlarm,
+    alarmRepeatCount: clampDuration(
+      raw?.alarmRepeatCount,
+      DURATION_LIMITS.alarmRepeatCount.min,
+      DURATION_LIMITS.alarmRepeatCount.max,
+      DEFAULT_SETTINGS.alarmRepeatCount,
+    ),
     notificationsEnabled:
       typeof raw?.notificationsEnabled === 'boolean'
         ? raw.notificationsEnabled

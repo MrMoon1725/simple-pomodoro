@@ -23,6 +23,7 @@ public class TimerNotificationService extends Service {
     static final String EXTRA_IS_ALARM_RINGING = "isAlarmRinging";
     static final String EXTRA_SOUND_ENABLED = "soundEnabled";
     static final String EXTRA_REPEAT_ALARM = "repeatAlarm";
+    static final String EXTRA_ALARM_REPEAT_COUNT = "alarmRepeatCount";
     static final String EXTRA_SOUND_VOLUME = "soundVolume";
     static final String EXTRA_ALARM_HAPTICS_ENABLED = "alarmHapticsEnabled";
     static final String EXTRA_AUTO_ADVANCE = "autoAdvance";
@@ -97,6 +98,7 @@ public class TimerNotificationService extends Service {
     private boolean isAlarmRinging = false;
     private boolean soundEnabled = true;
     private boolean repeatAlarm = false;
+    private int alarmRepeatCount = 15;
     private int soundVolume = 85;
     private boolean alarmHapticsEnabled = true;
     private boolean autoAdvance = false;
@@ -122,6 +124,7 @@ public class TimerNotificationService extends Service {
                     NativeAlarmPlayer.play(
                         TimerNotificationService.this,
                         repeatAlarm,
+                        alarmRepeatCount,
                         shouldPlaySound ? soundVolume : 0,
                         alarmHapticsEnabled,
                         completionKey,
@@ -319,6 +322,7 @@ public class TimerNotificationService extends Service {
             : 0L;
         soundEnabled = intent.getBooleanExtra(EXTRA_SOUND_ENABLED, true);
         repeatAlarm = intent.getBooleanExtra(EXTRA_REPEAT_ALARM, false);
+        alarmRepeatCount = Math.max(2, Math.min(60, intent.getIntExtra(EXTRA_ALARM_REPEAT_COUNT, 15)));
         soundVolume = Math.max(0, Math.min(100, intent.getIntExtra(EXTRA_SOUND_VOLUME, 85)));
         alarmHapticsEnabled = intent.getBooleanExtra(EXTRA_ALARM_HAPTICS_ENABLED, true);
         autoAdvance = intent.getBooleanExtra(EXTRA_AUTO_ADVANCE, false);

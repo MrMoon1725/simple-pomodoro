@@ -707,7 +707,7 @@
               <div class="toggle-row">
                 <div class="toggle-text-col">
                   <span id="label-repeat-alarm" class="toggle-label">Repetir alarma al terminar</span>
-                  <span class="toggle-hint">Hasta 15 veces o hasta detenerla</span>
+                  <span id="repeat-alarm-hint" class="toggle-hint">Hasta 15 veces o hasta detenerla</span>
                 </div>
                 <button
                   id="toggle-repeat-alarm"
@@ -719,6 +719,39 @@
                 >
                   <span class="switch-thumb" aria-hidden="true"></span>
                 </button>
+              </div>
+
+              <div id="repeat-count-row" class="duration-row repeat-count-row">
+                <label for="input-alarm-repeats" class="duration-label">Repeticiones</label>
+                <div class="stepper">
+                  <button
+                    type="button"
+                    class="stepper-btn"
+                    data-step-target="input-alarm-repeats"
+                    data-step-delta="-1"
+                    aria-label="Restar 1 repetición a la alarma"
+                  >
+                    −
+                  </button>
+                  <input
+                    id="input-alarm-repeats"
+                    class="duration-input"
+                    type="number"
+                    inputmode="numeric"
+                    min="2"
+                    max="60"
+                    value="15"
+                  />
+                  <button
+                    type="button"
+                    class="stepper-btn"
+                    data-step-target="input-alarm-repeats"
+                    data-step-delta="1"
+                    aria-label="Sumar 1 repetición a la alarma"
+                  >
+                    +
+                  </button>
+                </div>
               </div>
             </section>
 
@@ -866,7 +899,7 @@
               <p class="group-label">Acerca de</p>
               <div class="about-row">
                 <span>Simple Pomodoro</span>
-                <span class="about-version">v2.3.0</span>
+                <span class="about-version">v2.3.1</span>
               </div>
             </section>
           </div>

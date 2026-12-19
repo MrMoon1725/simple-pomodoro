@@ -18,6 +18,7 @@ export interface TimerNotificationPayload {
   progress: number;
   soundEnabled: boolean;
   repeatAlarm: boolean;
+  alarmRepeatCount: number;
   soundVolume: number;
   notificationsEnabled: boolean;
   alarmHapticsEnabled: boolean;
@@ -79,6 +80,7 @@ interface TimerNotificationCapacitorPlugin {
   updateTimer: (payload: TimerNotificationPayload) => Promise<void>;
   playAlarm: (options: {
     repeat: boolean;
+    maxRepeats: number;
     volume: number;
     vibrate: boolean;
     completionKey: string;
@@ -320,6 +322,7 @@ export function clearTimerNotification(): void {
 
 export function playNativeAlarm(options: {
   repeat: boolean;
+  maxRepeats: number;
   volume: number;
   vibrate: boolean;
   completionKey: string;

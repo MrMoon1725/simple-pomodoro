@@ -17,6 +17,7 @@ final class NativeAlarmPlayer {
     private static MediaPlayer activePlayer = null;
     private static Runnable repeatRunnable = null;
     private static int playCount = 0;
+    private static int maxRepeats = MAX_REPEATS;
     private static boolean repeating = false;
     private static float volumeGain = 0.85f;
     private static boolean vibrateEnabled = false;
@@ -30,6 +31,7 @@ final class NativeAlarmPlayer {
     static void play(
         Context context,
         boolean repeat,
+        int requestedMaxRepeats,
         int volumePercent,
         boolean vibrate,
         String completionKey,
@@ -59,6 +61,7 @@ final class NativeAlarmPlayer {
             volumeGain = vol;
             vibrateEnabled = vibrate;
             repeating = repeat;
+            maxRepeats = Math.max(1, Math.min(60, requestedMaxRepeats));
             playCount = 1;
             onFinishedCallback = onFinished;
 
@@ -104,7 +107,7 @@ final class NativeAlarmPlayer {
                     if (activePlayer == completed) {
                         releasePlayerLocked();
                     }
-                    if (!repeating || playCount >= MAX_REPEATS) {
+                    if (!repeating || playCount >= maxRepeats) {
                         if (repeatRunnable != null) {
                             MAIN_HANDLER.removeCallbacks(repeatRunnable);
                             repeatRunnable = null;
@@ -161,14 +164,14 @@ final class NativeAlarmPlayer {
                 if (!repeating) {
                     return;
                 }
-                if (playCount >= MAX_REPEATS) {
+                if (playCount >= maxRepeats) {
                     repeating = false;
                     callbackToRun = onFinishedCallback;
                     onFinishedCallback = null;
                 } else {
                     playCount += 1;
                     startOnceLocked(appContext);
-                    if (playCount < MAX_REPEATS || volumeGain <= 0f) {
+                    if (playCount < maxRepeats || volumeGain <= 0f) {
                         scheduleNextLocked(appContext);
                     }
                 }
