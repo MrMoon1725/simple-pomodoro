@@ -19,6 +19,7 @@ export interface PomodoroSettings {
   repeatAlarm: boolean;
   notificationsEnabled: boolean;
   hapticsEnabled: boolean;
+  alarmHapticsEnabled: boolean;
 }
 
 export interface PresetConfig {
@@ -69,6 +70,7 @@ export const DEFAULT_SETTINGS: Readonly<PomodoroSettings> = {
   repeatAlarm: false,
   notificationsEnabled: true,
   hapticsEnabled: true,
+  alarmHapticsEnabled: true,
 };
 
 export const PRESETS: readonly PresetConfig[] = [
@@ -180,6 +182,10 @@ export function sanitizeSettings(raw: Partial<PomodoroSettings> | null | undefin
       typeof raw?.hapticsEnabled === 'boolean'
         ? raw.hapticsEnabled
         : DEFAULT_SETTINGS.hapticsEnabled,
+    alarmHapticsEnabled:
+      typeof raw?.alarmHapticsEnabled === 'boolean'
+        ? raw.alarmHapticsEnabled
+        : DEFAULT_SETTINGS.alarmHapticsEnabled,
   };
 }
 

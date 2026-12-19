@@ -27,9 +27,6 @@ final class TimerNotificationHelper {
     static final String ACTION_RESET = "com.simplepomodoro.app.ACTION_RESET";
     static final String ACTION_STOP_ALARM = "com.simplepomodoro.app.ACTION_STOP_ALARM";
 
-    private static final Object COMPLETION_LOCK = new Object();
-    private static String lastCompletionKey = "";
-
     private TimerNotificationHelper() {}
 
     static void ensureChannels(Context context) {
@@ -316,67 +313,8 @@ final class TimerNotificationHelper {
         return builder.build();
     }
 
-    static void showPhaseComplete(
-        Context context,
-        String completedPhase,
-        String completedLabel,
-        String nextLabel,
-        String nextFormattedTime,
-        boolean autoAdvance,
-        boolean soundEnabled,
-        String completionKey
-    ) {
-        if (!canPostNotifications(context)) {
-            return;
-        }
-        ensureChannels(context);
-
-        synchronized (COMPLETION_LOCK) {
-            if (completionKey != null && !completionKey.isEmpty() && completionKey.equals(lastCompletionKey)) {
-                return;
-            }
-            if (completionKey != null && !completionKey.isEmpty()) {
-                lastCompletionKey = completionKey;
-            }
-        }
-
-        String safeCompletedLabel = (completedLabel == null || completedLabel.isEmpty()) ? "ENFOQUE" : completedLabel;
-        String safeNextLabel = (nextLabel == null || nextLabel.isEmpty()) ? "Siguiente fase" : nextLabel;
-        String safeNextTime = nextFormattedTime == null ? "" : nextFormattedTime;
-
-        String title;
-        if ("focus".equals(completedPhase)) {
-            title = "¡" + safeCompletedLabel + " completado!";
-        } else if ("shortBreak".equals(completedPhase)) {
-            title = "¡Descanso corto terminado!";
-        } else {
-            title = "¡Descanso largo terminado!";
-        }
-
-        String body = "Siguiente: " + safeNextLabel
-            + (safeNextTime.isEmpty() ? "" : " (" + safeNextTime + ")")
-            + (autoAdvance ? " · En curso" : "");
-
-        String channelId = soundEnabled ? CHANNEL_ALERTS : CHANNEL_ALERTS_SILENT;
-        NotificationCompat.Builder builder = new NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(R.drawable.ic_stat_timer)
-            .setColor(getPhaseColor(completedPhase))
-            .setColorized(true)
-            .setCategory(NotificationCompat.CATEGORY_ALARM)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setContentTitle(title)
-            .setContentText(body)
-            .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
-            .setAutoCancel(true)
-            .setSilent(!soundEnabled)
-            .setContentIntent(createOpenAppIntent(context));
-
-        try {
-            NotificationManagerCompat.from(context).notify(ALERT_ID, builder.build());
-        } catch (SecurityException ignored) {
-            // Permiso revocado en tiempo de ejecución
-        }
+    static void cancelAlert(Context context) {
+        NotificationManagerCompat.from(context).cancel(ALERT_ID);
     }
 
     static void cancelOngoing(Context context) {

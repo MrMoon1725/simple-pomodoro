@@ -20,9 +20,10 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 
 @CapacitorPlugin(name = "WaterHaptics")
 public class WaterHapticsPlugin extends Plugin {
+    private static final Object ALARM_HAPTIC_LOCK = new Object();
+    private static String lastAlarmHapticKey = "";
 
-    private Vibrator getVibrator() {
-        Context context = getContext();
+    private static Vibrator getVibrator(Context context) {
         if (context == null) {
             return null;
         }
@@ -34,19 +35,22 @@ public class WaterHapticsPlugin extends Plugin {
         return getLegacyVibrator(context);
     }
 
+    private Vibrator getVibrator() {
+        return getVibrator(getContext());
+    }
+
     @SuppressWarnings("deprecation")
-    private Vibrator getLegacyVibrator(Context context) {
+    private static Vibrator getLegacyVibrator(Context context) {
         return (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
     }
 
-    private void playEffect(Vibrator vibrator, VibrationEffect effect) {
+    private static void playEffectWithUsage(Vibrator vibrator, VibrationEffect effect, int usage) {
         if (vibrator == null || effect == null) {
             return;
         }
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                VibrationAttributes attrs =
-                    VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH);
+                VibrationAttributes attrs = VibrationAttributes.createForUsage(usage);
                 vibrator.vibrate(effect, attrs);
             } else {
                 vibrator.vibrate(effect);
@@ -56,7 +60,14 @@ public class WaterHapticsPlugin extends Plugin {
         }
     }
 
-    private long clampDuration(long desiredMs, VibratorEnvelopeEffectInfo info) {
+    private void playEffect(Vibrator vibrator, VibrationEffect effect) {
+        int usage = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+            ? VibrationAttributes.USAGE_TOUCH
+            : 0;
+        playEffectWithUsage(vibrator, effect, usage);
+    }
+
+    private static long clampDuration(long desiredMs, VibratorEnvelopeEffectInfo info) {
         if (Build.VERSION.SDK_INT < 36 || info == null) {
             return Math.max(10L, desiredMs);
         }
@@ -65,7 +76,7 @@ public class WaterHapticsPlugin extends Plugin {
         return Math.max(minMs, Math.min(maxMs, desiredMs));
     }
 
-    private boolean canUseEnvelope(Vibrator vibrator, int requiredPoints) {
+    private static boolean canUseEnvelope(Vibrator vibrator, int requiredPoints) {
         if (Build.VERSION.SDK_INT < 36) {
             return false;
         }
@@ -440,6 +451,133 @@ public class WaterHapticsPlugin extends Plugin {
             new int[] { 0, 130, 0, 96, 0, 52 },
             VibrationEffect.EFFECT_DOUBLE_CLICK
         );
+        call.resolve();
+    }
+
+    private static boolean tryEnvelopeAlarmWaterDrops(Vibrator vibrator) {
+        if (!canUseEnvelope(vibrator, 9)) {
+            return false;
+        }
+        try {
+            VibratorEnvelopeEffectInfo info = vibrator.getEnvelopeEffectInfo();
+            VibrationEffect effect = new VibrationEffect.BasicEnvelopeBuilder()
+                .setInitialSharpness(0.18f)
+                // Gota 1 (más clara)
+                .addControlPoint(0.36f, 0.28f, clampDuration(18L, info))
+                .addControlPoint(0.78f, 0.84f, clampDuration(26L, info))
+                .addControlPoint(0.0f, 0.34f, clampDuration(42L, info))
+                // Gota 2 (eco medio)
+                .addControlPoint(0.0f, 0.22f, clampDuration(105L, info))
+                .addControlPoint(0.56f, 0.68f, clampDuration(24L, info))
+                .addControlPoint(0.0f, 0.28f, clampDuration(40L, info))
+                // Gota 3 (eco suave)
+                .addControlPoint(0.0f, 0.18f, clampDuration(100L, info))
+                .addControlPoint(0.34f, 0.50f, clampDuration(20L, info))
+                .addControlPoint(0.0f, 0.18f, clampDuration(44L, info))
+                .build();
+            int usage = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                ? VibrationAttributes.USAGE_ALARM
+                : 0;
+            playEffectWithUsage(vibrator, effect, usage);
+            return true;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private static void playFallbackWaveformWithUsage(
+        Vibrator vibrator,
+        long[] timings,
+        int[] amplitudes,
+        int predefinedEffect,
+        int usage
+    ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && vibrator.hasAmplitudeControl()) {
+            playEffectWithUsage(vibrator, VibrationEffect.createWaveform(timings, amplitudes, -1), usage);
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            playEffectWithUsage(vibrator, VibrationEffect.createPredefined(predefinedEffect), usage);
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            playEffectWithUsage(vibrator, VibrationEffect.createOneShot(18L, VibrationEffect.DEFAULT_AMPLITUDE), usage);
+        }
+    }
+
+    static void playAlarmWaterDrops(Context context, String completionKey) {
+        String safeKey = completionKey == null ? "" : completionKey.trim();
+        synchronized (ALARM_HAPTIC_LOCK) {
+            if (!safeKey.isEmpty() && safeKey.equals(lastAlarmHapticKey)) {
+                return;
+            }
+            if (!safeKey.isEmpty()) {
+                lastAlarmHapticKey = safeKey;
+            }
+        }
+
+        Vibrator vibrator = getVibrator(context);
+        if (vibrator == null || !vibrator.hasVibrator()) {
+            return;
+        }
+
+        if (tryEnvelopeAlarmWaterDrops(vibrator)) {
+            return;
+        }
+
+        int usage = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+            ? VibrationAttributes.USAGE_ALARM
+            : 0;
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+            && vibrator.areAllPrimitivesSupported(
+                VibrationEffect.Composition.PRIMITIVE_LOW_TICK,
+                VibrationEffect.Composition.PRIMITIVE_QUICK_RISE,
+                VibrationEffect.Composition.PRIMITIVE_TICK
+            )) {
+            VibrationEffect effect = VibrationEffect.startComposition()
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.35f, 0)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.74f, 20)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.30f, 38)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.28f, 135)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.56f, 20)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.22f, 36)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.20f, 125)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.36f, 24)
+                .compose();
+            playEffectWithUsage(vibrator, effect, usage);
+            return;
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+            && vibrator.areAllPrimitivesSupported(
+                VibrationEffect.Composition.PRIMITIVE_QUICK_RISE,
+                VibrationEffect.Composition.PRIMITIVE_TICK
+            )) {
+            VibrationEffect effect = VibrationEffect.startComposition()
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.70f, 0)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.30f, 36)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.50f, 140)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.22f, 34)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.30f, 135)
+                .compose();
+            playEffectWithUsage(vibrator, effect, usage);
+            return;
+        }
+
+        playFallbackWaveformWithUsage(
+            vibrator,
+            new long[] { 0, 14, 24, 10, 130, 12, 22, 9, 125, 10, 18, 7 },
+            new int[] { 0, 155, 0, 75, 0, 118, 0, 58, 0, 82, 0, 40 },
+            VibrationEffect.EFFECT_DOUBLE_CLICK,
+            usage
+        );
+    }
+
+    @PluginMethod
+    public void alarmWaterDrops(PluginCall call) {
+        String completionKey = call.getString("completionKey", "");
+        playAlarmWaterDrops(getContext(), completionKey);
         call.resolve();
     }
 

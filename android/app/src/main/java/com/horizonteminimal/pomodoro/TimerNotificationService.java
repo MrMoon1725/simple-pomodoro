@@ -24,6 +24,7 @@ public class TimerNotificationService extends Service {
     static final String EXTRA_SOUND_ENABLED = "soundEnabled";
     static final String EXTRA_REPEAT_ALARM = "repeatAlarm";
     static final String EXTRA_SOUND_VOLUME = "soundVolume";
+    static final String EXTRA_ALARM_HAPTICS_ENABLED = "alarmHapticsEnabled";
     static final String EXTRA_AUTO_ADVANCE = "autoAdvance";
     static final String EXTRA_NEXT_LABEL = "nextLabel";
     static final String EXTRA_NEXT_FORMATTED_TIME = "nextFormattedTime";
@@ -49,6 +50,7 @@ public class TimerNotificationService extends Service {
     private boolean soundEnabled = true;
     private boolean repeatAlarm = false;
     private int soundVolume = 85;
+    private boolean alarmHapticsEnabled = true;
     private boolean autoAdvance = false;
     private String nextLabel = "DESCANSO CORTO";
     private String nextFormattedTime = "05:00";
@@ -62,16 +64,11 @@ public class TimerNotificationService extends Service {
             long left = Math.max(0L, endTimestamp - System.currentTimeMillis());
             if (left <= 0L) {
                 String completionKey = String.valueOf(endTimestamp);
-                TimerNotificationHelper.showPhaseComplete(
-                    TimerNotificationService.this,
-                    phase,
-                    phaseLabel,
-                    nextLabel,
-                    nextFormattedTime,
-                    autoAdvance,
-                    false,
-                    completionKey
-                );
+                TimerNotificationHelper.cancelAlert(TimerNotificationService.this);
+
+                if (alarmHapticsEnabled) {
+                    WaterHapticsPlugin.playAlarmWaterDrops(TimerNotificationService.this, completionKey);
+                }
 
                 boolean shouldPlaySound = soundEnabled && soundVolume > 0;
                 if (shouldPlaySound) {
@@ -201,6 +198,7 @@ public class TimerNotificationService extends Service {
         soundEnabled = intent.getBooleanExtra(EXTRA_SOUND_ENABLED, true);
         repeatAlarm = intent.getBooleanExtra(EXTRA_REPEAT_ALARM, false);
         soundVolume = Math.max(0, Math.min(100, intent.getIntExtra(EXTRA_SOUND_VOLUME, 85)));
+        alarmHapticsEnabled = intent.getBooleanExtra(EXTRA_ALARM_HAPTICS_ENABLED, true);
         autoAdvance = intent.getBooleanExtra(EXTRA_AUTO_ADVANCE, false);
         nextLabel = intent.getStringExtra(EXTRA_NEXT_LABEL);
         if (nextLabel == null) nextLabel = "Siguiente fase";

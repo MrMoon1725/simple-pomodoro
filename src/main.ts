@@ -51,9 +51,9 @@ import {
   exportDiagnosticFile,
   getNativeDiagnosticReport,
   getPlatformName,
+  hapticAlarmWaterDrops,
   hapticDropletPause,
   hapticDropletStart,
-  hapticPhaseComplete,
   hapticPhaseSwitch,
   hapticTap,
   initPlatform,
@@ -69,7 +69,7 @@ import {
   type TimerNotificationPayload,
 } from './platform';
 
-const APP_VERSION = '2.2.0';
+const APP_VERSION = '2.2.1';
 initLogger(APP_VERSION, getPlatformName());
 
 function getEl<T extends HTMLElement | SVGElement>(id: string): T {
@@ -156,6 +156,7 @@ const volumeValue = getEl<HTMLElement>('volume-value');
 const toggleRepeatAlarm = getEl<HTMLButtonElement>('toggle-repeat-alarm');
 const toggleNotifications = getEl<HTMLButtonElement>('toggle-notifications');
 const toggleHaptics = getEl<HTMLButtonElement>('toggle-haptics');
+const toggleAlarmHaptics = getEl<HTMLButtonElement>('toggle-alarm-haptics');
 const btnExportLogs = getEl<HTMLButtonElement>('btn-export-logs');
 const btnCopyLogs = getEl<HTMLButtonElement>('btn-copy-logs');
 const diagnosticsStatus = getEl<HTMLElement>('diagnostics-status');
@@ -217,6 +218,7 @@ function buildTimerNotificationPayload(
     repeatAlarm: settings.repeatAlarm,
     soundVolume: settings.soundVolume,
     notificationsEnabled: settings.notificationsEnabled,
+    alarmHapticsEnabled: settings.alarmHapticsEnabled,
     autoAdvance: settings.autoAdvance,
     nextLabel: next.step.label,
     nextFormattedTime: formatTime(next.durationMs),
@@ -240,7 +242,7 @@ function syncNotification(snap: PomodoroSnapshot, formatted: string, force = fal
     const timeToken = snap.isRunning
       ? String(snap.endTimestamp ?? '')
       : String(Math.ceil(snap.remainingMs / 1000));
-    const key = `${snap.stepIndex}|${snap.isRunning}|${isAtStart}|${isAlarmRinging}|${timeToken}|${settings.notificationsEnabled}|${settings.soundEnabled}|${settings.repeatAlarm}|${settings.soundVolume}|${settings.autoAdvance}`;
+    const key = `${snap.stepIndex}|${snap.isRunning}|${isAtStart}|${isAlarmRinging}|${timeToken}|${settings.notificationsEnabled}|${settings.soundEnabled}|${settings.repeatAlarm}|${settings.soundVolume}|${settings.alarmHapticsEnabled}|${settings.autoAdvance}`;
     if (force || key !== lastNativeSyncKey) {
       lastNativeSyncKey = key;
       syncTimerNotification(buildTimerNotificationPayload(snap, formatted));
@@ -367,6 +369,7 @@ function renderSettingsControls(settings: PomodoroSettings): void {
   toggleAutoAdvance.setAttribute('aria-checked', String(settings.autoAdvance));
   toggleNotifications.setAttribute('aria-checked', String(settings.notificationsEnabled));
   toggleHaptics.setAttribute('aria-checked', String(settings.hapticsEnabled));
+  toggleAlarmHaptics.setAttribute('aria-checked', String(settings.alarmHapticsEnabled));
   renderSoundState(settings.soundEnabled);
   toggleRepeatAlarm.setAttribute('aria-checked', String(settings.repeatAlarm));
   inputVolume.value = String(settings.soundVolume);
@@ -687,7 +690,7 @@ function syncFrame(): void {
         playPhaseComplete(result.completedPhase, result.newStep.type);
       }
     }
-    hapticPhaseComplete(settings.hapticsEnabled);
+    hapticAlarmWaterDrops(settings.alarmHapticsEnabled, completionKey);
     notifyPhaseComplete({
       completedPhase: result.completedPhase,
       completedLabel: result.completedLabel ?? result.completedPhase,
@@ -1172,6 +1175,14 @@ toggleHaptics.addEventListener('click', () => {
   }
 });
 
+toggleAlarmHaptics.addEventListener('click', () => {
+  const nextEnabled = !engine.getSettings().alarmHapticsEnabled;
+  applySettings({ alarmHapticsEnabled: nextEnabled });
+  if (nextEnabled) {
+    hapticAlarmWaterDrops(true, '');
+  }
+});
+
 function showDiagnosticsStatus(message: string): void {
   if (diagnosticsStatusTimer !== null) {
     window.clearTimeout(diagnosticsStatusTimer);
@@ -1210,6 +1221,7 @@ async function buildCurrentDiagnosticReport(): Promise<string> {
       repeatAlarm: settings.repeatAlarm,
       notificationsEnabled: settings.notificationsEnabled,
       hapticsEnabled: settings.hapticsEnabled,
+      alarmHapticsEnabled: settings.alarmHapticsEnabled,
     },
   });
 }

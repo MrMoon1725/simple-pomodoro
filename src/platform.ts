@@ -20,6 +20,7 @@ export interface TimerNotificationPayload {
   repeatAlarm: boolean;
   soundVolume: number;
   notificationsEnabled: boolean;
+  alarmHapticsEnabled: boolean;
   autoAdvance: boolean;
   nextLabel: string;
   nextFormattedTime: string;
@@ -91,6 +92,7 @@ interface WaterHapticsCapacitorPlugin {
   tap: () => Promise<void>;
   phaseSwitch: () => Promise<void>;
   phaseComplete: () => Promise<void>;
+  alarmWaterDrops: (options: { completionKey: string }) => Promise<void>;
   setSystemPhaseColors: (colors: PhaseThemeColors) => Promise<void>;
 }
 
@@ -197,6 +199,13 @@ export function hapticPhaseSwitch(enabled = true): void {
 export function hapticPhaseComplete(enabled = true): void {
   if (!enabled || !isCapacitorNative()) return;
   void WaterHaptics.phaseComplete().catch(() => {
+    void Haptics.notification({ type: NotificationType.Success }).catch(() => undefined);
+  });
+}
+
+export function hapticAlarmWaterDrops(enabled = true, completionKey = ''): void {
+  if (!enabled || !isCapacitorNative()) return;
+  void WaterHaptics.alarmWaterDrops({ completionKey }).catch(() => {
     void Haptics.notification({ type: NotificationType.Success }).catch(() => undefined);
   });
 }

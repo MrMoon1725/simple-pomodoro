@@ -124,6 +124,7 @@ public class TimerNotificationPlugin extends Plugin {
         boolean soundEnabled = Boolean.TRUE.equals(call.getBoolean("soundEnabled", true));
         boolean repeatAlarm = Boolean.TRUE.equals(call.getBoolean("repeatAlarm", false));
         int soundVolume = Math.max(0, Math.min(100, (int) Math.round(call.getDouble("soundVolume", 85.0))));
+        boolean alarmHapticsEnabled = Boolean.TRUE.equals(call.getBoolean("alarmHapticsEnabled", true));
         boolean autoAdvance = Boolean.TRUE.equals(call.getBoolean("autoAdvance", false));
         String nextLabel = call.getString("nextLabel", "Siguiente fase");
         String nextFormattedTime = call.getString("nextFormattedTime", "");
@@ -158,6 +159,7 @@ public class TimerNotificationPlugin extends Plugin {
         serviceIntent.putExtra(TimerNotificationService.EXTRA_SOUND_ENABLED, soundEnabled);
         serviceIntent.putExtra(TimerNotificationService.EXTRA_REPEAT_ALARM, repeatAlarm);
         serviceIntent.putExtra(TimerNotificationService.EXTRA_SOUND_VOLUME, soundVolume);
+        serviceIntent.putExtra(TimerNotificationService.EXTRA_ALARM_HAPTICS_ENABLED, alarmHapticsEnabled);
         serviceIntent.putExtra(TimerNotificationService.EXTRA_AUTO_ADVANCE, autoAdvance);
         serviceIntent.putExtra(TimerNotificationService.EXTRA_NEXT_LABEL, nextLabel);
         serviceIntent.putExtra(TimerNotificationService.EXTRA_NEXT_FORMATTED_TIME, nextFormattedTime);
@@ -203,30 +205,8 @@ public class TimerNotificationPlugin extends Plugin {
 
     @PluginMethod
     public void showPhaseComplete(PluginCall call) {
-        boolean notificationsEnabled = Boolean.TRUE.equals(call.getBoolean("notificationsEnabled", true));
-        if (!notificationsEnabled) {
-            call.resolve();
-            return;
-        }
-
-        String completedPhase = call.getString("completedPhase", "focus");
-        String completedLabel = call.getString("completedLabel", "ENFOQUE 1/4");
-        String nextLabel = call.getString("nextLabel", "Siguiente fase");
-        String nextFormattedTime = call.getString("nextFormattedTime", "");
-        boolean autoAdvance = Boolean.TRUE.equals(call.getBoolean("autoAdvance", false));
-        String completionKey = call.getString("completionKey", "");
-
-        // Sonido nativo reproducido por NativeAlarmPlayer (evita doble tono del sistema)
-        TimerNotificationHelper.showPhaseComplete(
-            getContext(),
-            completedPhase,
-            completedLabel,
-            nextLabel,
-            nextFormattedTime,
-            autoAdvance,
-            false,
-            completionKey
-        );
+        // Evitar la segunda notificación duplicada; la notificación principal con color y acciones ya muestra el estado
+        TimerNotificationHelper.cancelAlert(getContext());
         call.resolve();
     }
 
