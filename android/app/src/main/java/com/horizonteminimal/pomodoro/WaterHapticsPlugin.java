@@ -9,6 +9,8 @@ import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 import android.os.Build;
+import android.os.Looper;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.os.VibrationAttributes;
 import android.os.VibrationEffect;
@@ -18,6 +20,7 @@ import android.os.vibrator.VibratorEnvelopeEffectInfo;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
+import android.webkit.WebView;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
@@ -35,10 +38,85 @@ public class WaterHapticsPlugin extends Plugin {
     private Sensor lightSensor = null;
     private boolean lightListenerRegistered = false;
     private volatile boolean isAodActive = false;
+    private volatile int lastPhaseBgColor = Color.parseColor("#06140E");
     private float smoothedBrightness = -1f;
     private float lastAppliedBrightness = -1f;
     private long lastBrightnessApplyMs = 0L;
     private float lastEmittedOpacity = -1f;
+
+    static boolean isAodCurrentlyActive() {
+        WaterHapticsPlugin instance = sInstance;
+        return instance != null && instance.isAodActive;
+    }
+
+    static void exitAodImmediatelyFromUiThread(Activity activity) {
+        if (activity == null) {
+            return;
+        }
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            activity.runOnUiThread(() -> exitAodImmediatelyFromUiThread(activity));
+            return;
+        }
+
+        final WaterHapticsPlugin instance = sInstance;
+        int bgColor = Color.parseColor("#06140E");
+        WebView webView = null;
+        if (instance != null) {
+            instance.isAodActive = false;
+            instance.stopAmbientLightSensor();
+            bgColor = instance.lastPhaseBgColor;
+            if (instance.getBridge() != null) {
+                webView = instance.getBridge().getWebView();
+            }
+        }
+
+        try {
+            Window window = activity.getWindow();
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+
+            WindowManager.LayoutParams lp = window.getAttributes();
+            lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+            lp.preferredRefreshRate = 0f;
+            window.setAttributes(lp);
+
+            View decor = window.getDecorView();
+            decor.setBackgroundColor(bgColor);
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                decor.setRequestedFrameRate(View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT);
+                if (webView != null) {
+                    webView.setRequestedFrameRate(View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT);
+                }
+            }
+
+            WindowInsetsControllerCompat controller =
+                WindowCompat.getInsetsController(window, decor);
+            controller.setSystemBarsBehavior(
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            );
+            controller.show(WindowInsetsCompat.Type.systemBars());
+            controller.setAppearanceLightStatusBars(false);
+            controller.setAppearanceLightNavigationBars(false);
+        } catch (Exception ignored) {
+            // Ignorar si la ventana no está disponible durante transición
+        }
+
+        if (webView != null) {
+            final WebView targetWebView = webView;
+            targetWebView.post(() -> {
+                try {
+                    targetWebView.evaluateJavascript(
+                        "window.__spExitAod && window.__spExitAod();",
+                        null
+                    );
+                } catch (Exception ignored) {
+                    // WebView aún no disponible
+                }
+            });
+        } else {
+            notifyLockAodTrigger("lockExit");
+        }
+    }
 
     private final SensorEventListener lightSensorListener = new SensorEventListener() {
         @Override
@@ -735,6 +813,7 @@ public class WaterHapticsPlugin extends Plugin {
             parsedBg = Color.parseColor("#06140E");
         }
         final int bgColor = parsedBg;
+        lastPhaseBgColor = bgColor;
 
         Activity activity = getActivity();
         if (activity == null) {
@@ -794,6 +873,7 @@ public class WaterHapticsPlugin extends Plugin {
             parsedBg = Color.parseColor("#06140E");
         }
         final int bgColor = parsedBg;
+        lastPhaseBgColor = bgColor;
 
         isAodActive = active;
         final boolean hasLightSensor = active && startAmbientLightSensor();
@@ -808,7 +888,10 @@ public class WaterHapticsPlugin extends Plugin {
         }
 
         if (!active) {
-            MainActivity.clearLockedAodSession(activity);
+            PowerManager pm = (PowerManager) activity.getSystemService(Context.POWER_SERVICE);
+            if (pm != null && pm.isInteractive()) {
+                MainActivity.clearLockedAodSession(activity);
+            }
         }
 
         activity.runOnUiThread(() -> {
@@ -825,18 +908,20 @@ public class WaterHapticsPlugin extends Plugin {
                     lp.screenBrightness = hasLightSensor
                         ? 0.025f
                         : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
-                    lp.preferredRefreshRate = 1.0f;
                 } else {
                     lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
-                    lp.preferredRefreshRate = 0f;
                 }
+                // Evitar bloqueo rígido a 1 Hz que congela el VSync táctil; ARR gestiona el reposo
+                lp.preferredRefreshRate = 0f;
                 window.setAttributes(lp);
 
                 View decor = window.getDecorView();
                 decor.setBackgroundColor(active ? Color.BLACK : bgColor);
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-                    float rate = active ? 1.0f : View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT;
+                    float rate = active
+                        ? View.REQUESTED_FRAME_RATE_CATEGORY_LOW
+                        : View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT;
                     decor.setRequestedFrameRate(rate);
                     if (getBridge() != null && getBridge().getWebView() != null) {
                         getBridge().getWebView().setRequestedFrameRate(rate);

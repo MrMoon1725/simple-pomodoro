@@ -2179,7 +2179,14 @@ html.is-aod-active body {
 }
 
 html.is-aod-active .app {
-  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+html.is-aod-active .app,
+html.is-aod-active .app * {
+  animation: none !important;
+  transition: none !important;
 }
 
 .aod-overlay {

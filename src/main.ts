@@ -77,7 +77,7 @@ import {
   type TimerNotificationPayload,
 } from './platform';
 
-const APP_VERSION = '2.7.0';
+const APP_VERSION = '2.7.1';
 initLogger(APP_VERSION, getPlatformName());
 
 function getEl<T extends HTMLElement | SVGElement>(id: string): T {
@@ -481,10 +481,11 @@ function enterAodMode(manual = false): void {
   logEvent('aod', manual ? 'Always-On activado manualmente' : 'Always-On activado por inactividad');
 }
 
-function exitAodMode(): void {
+function exitAodMode(fromNative = false): void {
   if (!isAodActive) {
     return;
   }
+  aodWakeGuardUntil = Date.now() + 450;
   isAodActive = false;
   aodLockTransitionUntil = 0;
   clearAodShiftTimer();
@@ -505,15 +506,34 @@ function exitAodMode(): void {
 
   const snap = engine.getSnapshot();
   lastAppliedPhase = snap.step.type;
-  applyPhaseTheme(snap.step.type);
-  syncNativeAodState(snap);
+  if (fromNative) {
+    lastNativeAodStateKey = `false|false|${snap.step.type}`;
+    const meta = document.getElementById('theme-color-meta');
+    if (meta) {
+      meta.setAttribute(
+        'content',
+        snap.step.type === 'focus'
+          ? '#06140E'
+          : snap.step.type === 'shortBreak'
+            ? '#1E0B08'
+            : '#100C1F',
+      );
+    }
+  } else {
+    applyPhaseTheme(snap.step.type);
+    syncNativeAodState(snap);
+  }
 
   fluidOrb.setSuspended(false);
   updateBackgroundInterval(snap.isRunning);
   render();
   scheduleAodIdleCheck();
-  logEvent('aod', 'Always-On desactivado');
+  logEvent('aod', fromNative ? 'Always-On desactivado (nativo)' : 'Always-On desactivado');
 }
+
+(window as unknown as { __spExitAod?: () => void }).__spExitAod = () => {
+  exitAodMode(true);
+};
 
 function restartButtonWave(mode: 'pulse-start' | 'pulse-pause'): void {
   toggleRippleWrap.classList.remove('pulse-start', 'pulse-pause');
@@ -1738,6 +1758,9 @@ btnPreviewAod.addEventListener('click', () => {
 });
 
 orbStage.addEventListener('dblclick', () => {
+  if (Date.now() < aodWakeGuardUntil + 400) {
+    return;
+  }
   if (!isAodActive && !isAlarmRinging) {
     hapticTap(engine.getSettings().hapticsEnabled);
     enterAodMode(true);
@@ -1912,7 +1935,7 @@ document.addEventListener('visibilitychange', () => {
     scheduleAodIdleCheck();
   } else {
     clearAodIdleTimer();
-    if (isAodActive && Date.now() > aodLockTransitionUntil) {
+    if (isAodActive && !isCapacitorNative() && Date.now() > aodLockTransitionUntil) {
       exitAodMode();
     }
   }
@@ -2024,7 +2047,7 @@ async function bootstrap(): Promise<void> {
     }
     if (event.type === 'lockExit') {
       aodLockTransitionUntil = 0;
-      exitAodMode();
+      exitAodMode(true);
       return;
     }
     if (event.type === 'light' && isAodActive && typeof event.opacity === 'number') {

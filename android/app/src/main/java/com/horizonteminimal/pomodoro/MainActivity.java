@@ -1,6 +1,7 @@
 package com.horizonteminimal.pomodoro;
 
 import android.app.Activity;
+import android.app.KeyguardManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -13,6 +14,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
+import android.view.MotionEvent;
 import android.view.Window;
 import android.view.WindowManager;
 import androidx.core.content.ContextCompat;
@@ -27,8 +29,10 @@ public class MainActivity extends BridgeActivity {
     private static volatile boolean sAodEnabled = true;
     private static volatile boolean sAodOnLockEnabled = true;
     private static volatile boolean sLockedAodSession = false;
+    private static volatile boolean sWakeFromAodToLockScreen = false;
 
     private volatile boolean isForegroundActivity = false;
+    private boolean swallowingAodWakeTouch = false;
     private long lastLockWakeElapsedMs = 0L;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private PowerManager.WakeLock pendingWakeLock = null;
@@ -48,14 +52,21 @@ public class MainActivity extends BridgeActivity {
             String action = intent.getAction();
             if (Intent.ACTION_USER_PRESENT.equals(action)) {
                 sLockedAodSession = false;
+                sWakeFromAodToLockScreen = false;
                 releasePendingWakeLock();
                 setTurnScreenOnCompat(false);
+                if (WaterHapticsPlugin.isAodCurrentlyActive()) {
+                    WaterHapticsPlugin.exitAodImmediatelyFromUiThread(MainActivity.this);
+                }
                 syncShowWhenLockedFlag();
                 return;
             }
 
             if (Intent.ACTION_SCREEN_OFF.equals(action)) {
                 if (!isForegroundActivity || !sAodEnabled || !sAodOnLockEnabled) {
+                    return;
+                }
+                if (sWakeFromAodToLockScreen) {
                     return;
                 }
                 long now = SystemClock.elapsedRealtime();
@@ -79,26 +90,30 @@ public class MainActivity extends BridgeActivity {
                         } catch (Exception ignored) {
                             // Ignorar si la ventana no está lista
                         }
-                        wakeBrieflyForLockAod();
-                    }, 220L);
+                        wakeBrieflyForLockAod(false);
+                    }, 200L);
                 } else {
-                    if (now - lastLockWakeElapsedMs < 1800L) {
+                    if (now - lastLockWakeElapsedMs < 650L) {
                         return;
                     }
                     sLockedAodSession = false;
+                    sWakeFromAodToLockScreen = true;
+                    lastLockWakeElapsedMs = now;
                     releasePendingWakeLock();
+                    setShowWhenLockedCompat(false);
                     setTurnScreenOnCompat(false);
-                    try {
-                        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                    } catch (Exception ignored) {
-                        // Ignorar si la ventana no está lista
-                    }
-                    WaterHapticsPlugin.notifyLockAodTrigger("lockExit");
+                    WaterHapticsPlugin.exitAodImmediatelyFromUiThread(MainActivity.this);
                     AppCrashLogger.logEvent(
                         MainActivity.this,
                         "AOD",
-                        "Segundo toque de bloqueo -> apagando pantalla"
+                        "Segundo toque de bloqueo -> despertando fuera de AOD"
                     );
+                    mainHandler.postDelayed(() -> {
+                        if (!sWakeFromAodToLockScreen || isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        wakeBrieflyForLockAod(true);
+                    }, 180L);
                 }
             }
         }
@@ -123,6 +138,29 @@ public class MainActivity extends BridgeActivity {
                 main.syncShowWhenLockedFlag();
             });
         }
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (ev != null) {
+            int action = ev.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN && WaterHapticsPlugin.isAodCurrentlyActive()) {
+                swallowingAodWakeTouch = true;
+                sLockedAodSession = false;
+                sWakeFromAodToLockScreen = false;
+                releasePendingWakeLock();
+                setTurnScreenOnCompat(false);
+                WaterHapticsPlugin.exitAodImmediatelyFromUiThread(this);
+                return true;
+            }
+            if (swallowingAodWakeTouch) {
+                if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                    swallowingAodWakeTouch = false;
+                }
+                return true;
+            }
+        }
+        return super.dispatchTouchEvent(ev);
     }
 
     @Override
@@ -191,6 +229,11 @@ public class MainActivity extends BridgeActivity {
     public void onResume() {
         super.onResume();
         isForegroundActivity = true;
+        KeyguardManager km = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
+        if (km == null || !km.isKeyguardLocked()) {
+            sWakeFromAodToLockScreen = false;
+            sLockedAodSession = false;
+        }
         syncShowWhenLockedFlag();
         ViewCompat.requestApplyInsets(getWindow().getDecorView());
         pushSafeAreaInsetsToWebView();
@@ -201,9 +244,14 @@ public class MainActivity extends BridgeActivity {
         super.onUserLeaveHint();
         isForegroundActivity = false;
         sLockedAodSession = false;
+        sWakeFromAodToLockScreen = false;
+        swallowingAodWakeTouch = false;
         releasePendingWakeLock();
         setShowWhenLockedCompat(false);
         setTurnScreenOnCompat(false);
+        if (WaterHapticsPlugin.isAodCurrentlyActive()) {
+            WaterHapticsPlugin.exitAodImmediatelyFromUiThread(this);
+        }
     }
 
     @Override
@@ -212,8 +260,13 @@ public class MainActivity extends BridgeActivity {
         if (pm != null && pm.isInteractive()) {
             isForegroundActivity = false;
             sLockedAodSession = false;
+            sWakeFromAodToLockScreen = false;
+            swallowingAodWakeTouch = false;
             releasePendingWakeLock();
             setShowWhenLockedCompat(false);
+            if (WaterHapticsPlugin.isAodCurrentlyActive()) {
+                WaterHapticsPlugin.exitAodImmediatelyFromUiThread(this);
+            }
         }
         super.onStop();
     }
@@ -282,25 +335,29 @@ public class MainActivity extends BridgeActivity {
     }
 
     @SuppressWarnings("deprecation")
-    private void wakeBrieflyForLockAod() {
+    private void wakeBrieflyForLockAod(boolean bright) {
         try {
             releasePendingWakeLock();
             PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
             if (pm == null) {
                 return;
             }
+            int level = bright
+                ? PowerManager.SCREEN_BRIGHT_WAKE_LOCK
+                : PowerManager.SCREEN_DIM_WAKE_LOCK;
+            long timeoutMs = bright ? 900L : 1400L;
             PowerManager.WakeLock wl = pm.newWakeLock(
-                PowerManager.SCREEN_DIM_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP,
+                level | PowerManager.ACQUIRE_CAUSES_WAKEUP,
                 "SimplePomodoro:LockAodWake"
             );
             wl.setReferenceCounted(false);
-            wl.acquire(1400L);
+            wl.acquire(timeoutMs);
             pendingWakeLock = wl;
             mainHandler.postDelayed(() -> {
                 if (pendingWakeLock == wl) {
                     releasePendingWakeLock();
                 }
-            }, 1450L);
+            }, timeoutMs + 50L);
         } catch (Exception e) {
             AppCrashLogger.logEvent(this, "AOD", "No se pudo despertar pantalla para AOD: " + e.getMessage());
         }
