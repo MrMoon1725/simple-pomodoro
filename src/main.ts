@@ -69,7 +69,7 @@ import {
   type TimerNotificationPayload,
 } from './platform';
 
-const APP_VERSION = '2.2.4';
+const APP_VERSION = '2.3.0';
 initLogger(APP_VERSION, getPlatformName());
 
 function getEl<T extends HTMLElement | SVGElement>(id: string): T {
@@ -136,6 +136,13 @@ const downloadDialog = getEl<HTMLDialogElement>('download-dialog');
 const btnCloseDownload = getEl<HTMLButtonElement>('btn-close-download');
 
 const settingsDialog = getEl<HTMLDialogElement>('settings-dialog');
+const settingsPanelsContainer = getEl<HTMLElement>('settings-panels');
+const settingsTabButtons = Array.from(
+  document.querySelectorAll<HTMLButtonElement>('.settings-tab'),
+);
+const settingsPanels = Array.from(
+  document.querySelectorAll<HTMLElement>('.settings-panel'),
+);
 const btnCloseSettings = getEl<HTMLButtonElement>('btn-close-settings');
 const btnDoneSettings = getEl<HTMLButtonElement>('btn-done-settings');
 const presetButtons = Array.from(
@@ -902,6 +909,32 @@ function triggerSettingsRipple(mode: 'is-rippling' | 'is-returning'): void {
   );
 }
 
+type SettingsTabId = 'time' | 'alerts' | 'system';
+
+function setActiveSettingsTab(tabId: SettingsTabId): void {
+  for (const btn of settingsTabButtons) {
+    const isMatch = btn.dataset.settingsTab === tabId;
+    btn.classList.toggle('is-active', isMatch);
+    btn.setAttribute('aria-selected', String(isMatch));
+  }
+  for (const panel of settingsPanels) {
+    const isMatch = panel.dataset.settingsPanel === tabId;
+    setHidden(panel, !isMatch);
+  }
+  settingsPanelsContainer.scrollTop = 0;
+}
+
+for (const btn of settingsTabButtons) {
+  btn.addEventListener('click', () => {
+    const tab = btn.dataset.settingsTab;
+    if (tab !== 'time' && tab !== 'alerts' && tab !== 'system') {
+      return;
+    }
+    hapticTap(engine.getSettings().hapticsEnabled);
+    setActiveSettingsTab(tab);
+  });
+}
+
 function openSettings(): void {
   if (settingsCloseTimer !== null) {
     window.clearTimeout(settingsCloseTimer);
@@ -911,6 +944,7 @@ function openSettings(): void {
     window.clearTimeout(settingsOpenTimer);
     settingsOpenTimer = null;
   }
+  setActiveSettingsTab('time');
   renderSettingsControls(engine.getSettings());
   triggerSettingsRipple('is-rippling');
   settingsDialog.classList.remove('is-closing', 'is-opening');

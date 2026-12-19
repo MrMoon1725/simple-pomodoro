@@ -1043,7 +1043,10 @@ html.is-electron .icon-btn {
 /* Modal nativo de Ajustes */
 .settings-dialog {
   width: min(92vw, 440px);
-  max-height: 90dvh;
+  max-height: calc(
+    100dvh - max(env(safe-area-inset-top, 0px), var(--safe-top, 0px))
+      - max(env(safe-area-inset-bottom, 0px), var(--safe-bottom, 0px)) - 56px
+  );
   padding: 0;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-dialog);
@@ -1052,21 +1055,36 @@ html.is-electron .icon-btn {
   overflow-y: auto;
 }
 
+#settings-dialog {
+  overflow: hidden;
+}
+
+html.is-native .settings-dialog {
+  margin-top: calc(max(env(safe-area-inset-top, 0px), var(--safe-top, 0px)) + 28px);
+  margin-bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--safe-bottom, 0px)) + 24px);
+  margin-inline: auto;
+}
+
 .settings-dialog::backdrop {
   background-color: rgba(0, 0, 0, 0.72);
 }
 
 .dialog-inner {
-  padding: 24px;
+  padding: 22px 22px 20px;
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 18px;
+}
+
+#settings-dialog .dialog-inner {
+  max-height: inherit;
 }
 
 .dialog-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-shrink: 0;
 }
 
 .dialog-title {
@@ -1074,6 +1092,96 @@ html.is-electron .icon-btn {
   font-size: 1.35rem;
   font-weight: 800;
   letter-spacing: -0.02em;
+}
+
+.settings-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 5px;
+  border-radius: var(--radius-pill);
+  background-color: var(--bg);
+  border: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+
+.settings-tab {
+  height: 38px;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background-color 180ms ease,
+    color 180ms ease,
+    transform 120ms ease;
+}
+
+.settings-tab:hover {
+  color: var(--text-primary);
+}
+
+.settings-tab.is-active {
+  background-color: var(--phase-color);
+  color: var(--text-on-accent);
+}
+
+.settings-tab:active {
+  transform: scale(0.96);
+}
+
+.settings-panels {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding-right: 2px;
+}
+
+.settings-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  animation: settingsPanelIn 180ms ease;
+}
+
+@keyframes settingsPanelIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.settings-card {
+  padding: 14px 16px;
+  border-radius: 18px;
+  background-color: var(--surface-muted);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.about-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.about-version {
+  font-variant-numeric: tabular-nums;
+  color: var(--phase-color);
+  font-weight: 700;
 }
 
 .settings-group {
@@ -1451,9 +1559,14 @@ html.is-electron .icon-btn {
   color: var(--phase-color);
 }
 
+.settings-card .diagnostics-btn:not(.diagnostics-btn-primary) {
+  background-color: var(--surface-elevated);
+}
+
 .dialog-done {
   width: 100%;
   height: 52px;
+  flex-shrink: 0;
 }
 
 /* Historial de sesiones */
@@ -1822,6 +1935,12 @@ html.is-electron .icon-btn {
 
 /* Responsivo móvil */
 @media (max-width: 520px) {
+  .settings-dialog {
+    margin-top: calc(max(env(safe-area-inset-top, 0px), var(--safe-top, 0px)) + 28px);
+    margin-bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--safe-bottom, 0px)) + 24px);
+    margin-inline: auto;
+  }
+
   .download-chip {
     width: 36px;
     padding: 0;
