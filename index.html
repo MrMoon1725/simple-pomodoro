@@ -407,7 +407,7 @@
         </div>
         <span id="aod-status-pill" class="aod-status-pill" hidden>En pausa</span>
       </div>
-      <p class="aod-hint">En reposo · Toca para volver</p>
+      <p id="aod-hint" class="aod-hint">En reposo · Toca para volver</p>
     </div>
 
     <dialog
@@ -845,7 +845,7 @@
               <div class="toggle-row">
                 <div class="toggle-text-col">
                   <span id="label-aod" class="toggle-label">Always-On automático</span>
-                  <span class="toggle-hint">Atenúa a negro puro OLED tras inactividad</span>
+                  <span class="toggle-hint">Negro puro OLED, brillo automático y anti-quemado</span>
                 </div>
                 <button
                   id="toggle-aod"
@@ -854,6 +854,23 @@
                   role="switch"
                   aria-checked="true"
                   aria-labelledby="label-aod"
+                >
+                  <span class="switch-thumb" aria-hidden="true"></span>
+                </button>
+              </div>
+
+              <div id="aod-lock-row" class="toggle-row aod-lock-row">
+                <div class="toggle-text-col">
+                  <span id="label-aod-lock" class="toggle-label">Activar al bloquear pantalla</span>
+                  <span class="toggle-hint">Muestra el reloj OLED al bloquear dentro de la app</span>
+                </div>
+                <button
+                  id="toggle-aod-lock"
+                  class="switch"
+                  type="button"
+                  role="switch"
+                  aria-checked="true"
+                  aria-labelledby="label-aod-lock"
                 >
                   <span class="switch-thumb" aria-hidden="true"></span>
                 </button>
@@ -984,7 +1001,7 @@
               <p class="group-label">Acerca de</p>
               <div class="about-row">
                 <span>Simple Pomodoro</span>
-                <span class="about-version">v2.5.0</span>
+                <span class="about-version">v2.6.0</span>
               </div>
             </section>
           </div>

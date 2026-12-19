@@ -24,6 +24,7 @@ export interface PomodoroSettings {
   alarmHapticsEnabled: boolean;
   aodEnabled: boolean;
   aodTimeoutSeconds: AodTimeoutSeconds;
+  aodOnLockEnabled: boolean;
 }
 
 export interface PresetConfig {
@@ -79,6 +80,7 @@ export const DEFAULT_SETTINGS: Readonly<PomodoroSettings> = {
   alarmHapticsEnabled: true,
   aodEnabled: true,
   aodTimeoutSeconds: 15,
+  aodOnLockEnabled: true,
 };
 
 export const PRESETS: readonly PresetConfig[] = [
@@ -208,6 +210,10 @@ export function sanitizeSettings(raw: Partial<PomodoroSettings> | null | undefin
       raw?.aodTimeoutSeconds === 60
         ? raw.aodTimeoutSeconds
         : DEFAULT_SETTINGS.aodTimeoutSeconds,
+    aodOnLockEnabled:
+      typeof raw?.aodOnLockEnabled === 'boolean'
+        ? raw.aodOnLockEnabled
+        : DEFAULT_SETTINGS.aodOnLockEnabled,
   };
 }
 

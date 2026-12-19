@@ -108,6 +108,19 @@ interface WaterHapticsCapacitorPlugin {
     keepScreenOn: boolean;
     backgroundColor: string;
   }) => Promise<void>;
+  setAodConfig: (options: {
+    enabled: boolean;
+    lockScreenAod: boolean;
+  }) => Promise<void>;
+  addListener: (
+    eventName: 'aodEvent',
+    listenerFunc: (event: {
+      type?: string;
+      opacity?: number;
+      lux?: number;
+      brightness?: number;
+    }) => void,
+  ) => Promise<PluginListenerHandle>;
 }
 
 interface DiagnosticsCapacitorPlugin {
@@ -480,4 +493,43 @@ export function setNativeAodMode(options: {
       void current.release().catch(() => undefined);
     }
   }
+}
+
+export interface NativeAodEvent {
+  type: 'lockEnter' | 'lockExit' | 'light';
+  opacity?: number;
+  lux?: number;
+  brightness?: number;
+}
+
+export function syncNativeAodConfig(options: {
+  enabled: boolean;
+  lockScreenAod: boolean;
+}): void {
+  if (!isCapacitorNative()) {
+    return;
+  }
+  void WaterHaptics.setAodConfig(options).catch(() => undefined);
+}
+
+export function subscribeNativeAodEvents(
+  handler: (event: NativeAodEvent) => void,
+): void {
+  if (!isCapacitorNative()) {
+    return;
+  }
+  void WaterHaptics.addListener('aodEvent', (ev) => {
+    if (ev?.type === 'lockEnter' || ev?.type === 'lockExit') {
+      handler({ type: ev.type });
+      return;
+    }
+    if (ev?.type === 'light') {
+      handler({
+        type: 'light',
+        opacity: typeof ev.opacity === 'number' ? ev.opacity : undefined,
+        lux: typeof ev.lux === 'number' ? ev.lux : undefined,
+        brightness: typeof ev.brightness === 'number' ? ev.brightness : undefined,
+      });
+    }
+  }).catch(() => undefined);
 }

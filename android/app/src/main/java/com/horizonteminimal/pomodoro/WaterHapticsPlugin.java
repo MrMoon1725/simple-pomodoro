@@ -4,17 +4,24 @@ import android.app.Activity;
 import android.app.ActivityManager;
 import android.content.Context;
 import android.graphics.Color;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.os.Build;
+import android.os.SystemClock;
 import android.os.VibrationAttributes;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
 import android.os.vibrator.VibratorEnvelopeEffectInfo;
+import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
+import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
@@ -22,6 +29,165 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 
 @CapacitorPlugin(name = "WaterHaptics")
 public class WaterHapticsPlugin extends Plugin {
+    private static volatile WaterHapticsPlugin sInstance = null;
+
+    private SensorManager sensorManager = null;
+    private Sensor lightSensor = null;
+    private boolean lightListenerRegistered = false;
+    private volatile boolean isAodActive = false;
+    private float smoothedBrightness = -1f;
+    private float lastAppliedBrightness = -1f;
+    private long lastBrightnessApplyMs = 0L;
+    private float lastEmittedOpacity = -1f;
+
+    private final SensorEventListener lightSensorListener = new SensorEventListener() {
+        @Override
+        public void onSensorChanged(SensorEvent event) {
+            if (!isAodActive || event == null || event.values == null || event.values.length == 0) {
+                return;
+            }
+            float lux = Math.max(0f, event.values[0]);
+            float targetBrightness = mapLuxToAodBrightness(lux);
+            if (smoothedBrightness < 0f) {
+                smoothedBrightness = targetBrightness;
+            } else {
+                smoothedBrightness += 0.35f * (targetBrightness - smoothedBrightness);
+            }
+
+            long now = SystemClock.elapsedRealtime();
+            boolean shouldApplyBrightness =
+                lastAppliedBrightness < 0f
+                    || (Math.abs(smoothedBrightness - lastAppliedBrightness) >= 0.015f
+                        && now - lastBrightnessApplyMs >= 450L);
+
+            if (shouldApplyBrightness) {
+                lastAppliedBrightness = smoothedBrightness;
+                lastBrightnessApplyMs = now;
+                final float applied = smoothedBrightness;
+                Activity activity = getActivity();
+                if (activity != null) {
+                    activity.runOnUiThread(() -> {
+                        if (!isAodActive) {
+                            return;
+                        }
+                        try {
+                            Window window = activity.getWindow();
+                            WindowManager.LayoutParams lp = window.getAttributes();
+                            lp.screenBrightness = applied;
+                            window.setAttributes(lp);
+                        } catch (Exception ignored) {
+                            // Ignorar si la ventana no está disponible
+                        }
+                    });
+                }
+            }
+
+            float opacity = mapLuxToTextOpacity(lux);
+            if (lastEmittedOpacity < 0f || Math.abs(opacity - lastEmittedOpacity) >= 0.05f) {
+                lastEmittedOpacity = opacity;
+                JSObject payload = new JSObject();
+                payload.put("type", "light");
+                payload.put("opacity", opacity);
+                payload.put("lux", lux);
+                payload.put("brightness", smoothedBrightness);
+                notifyListeners("aodEvent", payload);
+            }
+        }
+
+        @Override
+        public void onAccuracyChanged(Sensor sensor, int accuracy) {
+            // No requerido
+        }
+    };
+
+    private static double luxToNormalized(float lux) {
+        float clamped = Math.max(0f, Math.min(lux, 30000f));
+        return Math.log10(clamped + 1.0) / 4.4771212547;
+    }
+
+    private static float mapLuxToAodBrightness(float lux) {
+        double norm = luxToNormalized(lux);
+        float b = (float) (0.02 + Math.pow(norm, 2.15) * 0.86);
+        return Math.max(0.02f, Math.min(0.88f, b));
+    }
+
+    private static float mapLuxToTextOpacity(float lux) {
+        double norm = luxToNormalized(lux);
+        float op = (float) (0.46 + Math.pow(norm, 1.35) * 0.49);
+        return Math.max(0.46f, Math.min(0.95f, op));
+    }
+
+    static void notifyLockAodTrigger(String type) {
+        WaterHapticsPlugin instance = sInstance;
+        if (instance == null || type == null) {
+            return;
+        }
+        JSObject payload = new JSObject();
+        payload.put("type", type);
+        instance.notifyListeners("aodEvent", payload);
+    }
+
+    @Override
+    public void load() {
+        super.load();
+        sInstance = this;
+        Context ctx = getContext();
+        if (ctx != null) {
+            sensorManager = (SensorManager) ctx.getSystemService(Context.SENSOR_SERVICE);
+            if (sensorManager != null) {
+                lightSensor = sensorManager.getDefaultSensor(Sensor.TYPE_LIGHT);
+            }
+        }
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        stopAmbientLightSensor();
+        if (sInstance == this) {
+            sInstance = null;
+        }
+        super.handleOnDestroy();
+    }
+
+    private boolean startAmbientLightSensor() {
+        if (sensorManager == null || lightSensor == null) {
+            return false;
+        }
+        if (lightListenerRegistered) {
+            return true;
+        }
+        smoothedBrightness = -1f;
+        lastAppliedBrightness = -1f;
+        lastBrightnessApplyMs = 0L;
+        lastEmittedOpacity = -1f;
+        try {
+            lightListenerRegistered = sensorManager.registerListener(
+                lightSensorListener,
+                lightSensor,
+                SensorManager.SENSOR_DELAY_NORMAL,
+                500_000
+            );
+            return lightListenerRegistered;
+        } catch (Exception ignored) {
+            lightListenerRegistered = false;
+            return false;
+        }
+    }
+
+    private void stopAmbientLightSensor() {
+        if (sensorManager != null && lightListenerRegistered) {
+            try {
+                sensorManager.unregisterListener(lightSensorListener);
+            } catch (Exception ignored) {
+                // Ignorar si ya fue desregistrado
+            }
+        }
+        lightListenerRegistered = false;
+        smoothedBrightness = -1f;
+        lastAppliedBrightness = -1f;
+        lastBrightnessApplyMs = 0L;
+        lastEmittedOpacity = -1f;
+    }
 
     private static Vibrator getVibrator(Context context) {
         if (context == null) {
@@ -608,6 +774,14 @@ public class WaterHapticsPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void setAodConfig(PluginCall call) {
+        boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", true));
+        boolean lockScreenAod = Boolean.TRUE.equals(call.getBoolean("lockScreenAod", true));
+        MainActivity.updateAodConfig(getActivity(), enabled, lockScreenAod);
+        call.resolve();
+    }
+
+    @PluginMethod
     public void setAodMode(PluginCall call) {
         final boolean active = Boolean.TRUE.equals(call.getBoolean("active", false));
         final boolean keepScreenOn = Boolean.TRUE.equals(call.getBoolean("keepScreenOn", false));
@@ -620,10 +794,20 @@ public class WaterHapticsPlugin extends Plugin {
         }
         final int bgColor = parsedBg;
 
+        isAodActive = active;
+        final boolean hasLightSensor = active && startAmbientLightSensor();
+        if (!active) {
+            stopAmbientLightSensor();
+        }
+
         Activity activity = getActivity();
         if (activity == null) {
             call.resolve();
             return;
+        }
+
+        if (!active) {
+            MainActivity.clearLockedAodSession(activity);
         }
 
         activity.runOnUiThread(() -> {
@@ -636,15 +820,30 @@ public class WaterHapticsPlugin extends Plugin {
                 }
 
                 WindowManager.LayoutParams lp = window.getAttributes();
-                lp.screenBrightness = active
-                    ? 0.08f
-                    : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+                if (active) {
+                    lp.screenBrightness = hasLightSensor
+                        ? 0.10f
+                        : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+                    lp.preferredRefreshRate = 1.0f;
+                } else {
+                    lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+                    lp.preferredRefreshRate = 0f;
+                }
                 window.setAttributes(lp);
 
-                window.getDecorView().setBackgroundColor(active ? Color.BLACK : bgColor);
+                View decor = window.getDecorView();
+                decor.setBackgroundColor(active ? Color.BLACK : bgColor);
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                    float rate = active ? 1.0f : View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT;
+                    decor.setRequestedFrameRate(rate);
+                    if (getBridge() != null && getBridge().getWebView() != null) {
+                        getBridge().getWebView().setRequestedFrameRate(rate);
+                    }
+                }
 
                 WindowInsetsControllerCompat controller =
-                    WindowCompat.getInsetsController(window, window.getDecorView());
+                    WindowCompat.getInsetsController(window, decor);
                 controller.setSystemBarsBehavior(
                     WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                 );

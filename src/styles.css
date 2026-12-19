@@ -2123,9 +2123,12 @@ html.is-native .settings-dialog {
 
 /* Modo Always-On Display (OLED negro puro + LTPO 1 Hz) */
 html.is-aod-active,
-html.is-aod-active body,
-html.is-aod-active .app {
+html.is-aod-active body {
   background-color: #000000;
+}
+
+html.is-aod-active .app {
+  display: none !important;
 }
 
 .aod-overlay {
@@ -2137,7 +2140,7 @@ html.is-aod-active .app {
   align-items: center;
   justify-content: center;
   background-color: #000000;
-  color: rgba(255, 255, 255, 0.56);
+  color: rgba(255, 255, 255, var(--aod-opacity, 0.62));
   cursor: pointer;
   user-select: none;
   touch-action: manipulation;
@@ -2146,7 +2149,10 @@ html.is-aod-active .app {
     max(env(safe-area-inset-right, 0px), var(--safe-right, 0px))
     max(env(safe-area-inset-bottom, 0px), var(--safe-bottom, 0px))
     max(env(safe-area-inset-left, 0px), var(--safe-left, 0px));
-  animation: aodFadeIn 420ms ease;
+}
+
+.aod-overlay.is-entering {
+  animation: aodFadeIn 320ms ease forwards;
 }
 
 @keyframes aodFadeIn {
@@ -2164,7 +2170,7 @@ html.is-aod-active .app {
   align-items: center;
   justify-content: center;
   gap: 14px;
-  transform: translate(var(--aod-shift-x, 0px), var(--aod-shift-y, 0px));
+  transform: translate3d(var(--aod-shift-x, 0px), var(--aod-shift-y, 0px), 0);
 }
 
 .aod-phase {
@@ -2178,25 +2184,25 @@ html.is-aod-active .app {
   height: 7px;
   border-radius: 50%;
   background-color: var(--phase-color);
-  opacity: 0.68;
+  opacity: calc(var(--aod-opacity, 0.62) * 0.92);
 }
 
 .aod-phase-label {
   font-size: 0.78rem;
-  font-weight: 700;
+  font-weight: 500;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.42);
+  color: rgba(255, 255, 255, calc(var(--aod-opacity, 0.62) * 0.72));
 }
 
 .aod-timer {
   font-size: clamp(3.8rem, min(19vw, 15dvh), 7.2rem);
-  font-weight: 600;
+  font-weight: 300;
   line-height: 1;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
   font-feature-settings: 'tnum' 1;
-  color: rgba(255, 255, 255, 0.56);
+  color: rgba(255, 255, 255, var(--aod-opacity, 0.62));
 }
 
 .aod-progress-track {
@@ -2204,7 +2210,7 @@ html.is-aod-active .app {
   height: 2px;
   margin-top: 4px;
   border-radius: var(--radius-pill);
-  background-color: rgba(255, 255, 255, 0.12);
+  background-color: rgba(255, 255, 255, calc(var(--aod-opacity, 0.62) * 0.2));
   overflow: hidden;
 }
 
@@ -2212,19 +2218,19 @@ html.is-aod-active .app {
   height: 100%;
   width: 0%;
   background-color: var(--phase-color);
-  opacity: 0.52;
+  opacity: calc(var(--aod-opacity, 0.62) * 0.84);
 }
 
 .aod-status-pill {
   margin-top: 4px;
   padding: 4px 12px;
   border-radius: var(--radius-pill);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, calc(var(--aod-opacity, 0.62) * 0.28));
   font-size: 0.72rem;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.46);
+  color: rgba(255, 255, 255, calc(var(--aod-opacity, 0.62) * 0.74));
 }
 
 .aod-hint {
@@ -2235,13 +2241,21 @@ html.is-aod-active .app {
   margin: 0;
   text-align: center;
   font-size: 0.74rem;
-  font-weight: 500;
+  font-weight: 400;
   letter-spacing: 0.05em;
-  color: rgba(255, 255, 255, 0.24);
+  color: rgba(255, 255, 255, calc(var(--aod-opacity, 0.62) * 0.42));
   pointer-events: none;
 }
 
 /* Controles Always-On en Ajustes > Sistema */
+.aod-lock-row {
+  transition: opacity 180ms ease;
+}
+
+.aod-lock-row.is-muted {
+  opacity: 0.48;
+}
+
 .aod-timeout-row {
   display: flex;
   align-items: center;

@@ -1,9 +1,21 @@
 package com.horizonteminimal.pomodoro;
 
+import android.app.Activity;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.ActivityInfo;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.PowerManager;
+import android.os.SystemClock;
 import android.view.Window;
+import android.view.WindowManager;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
@@ -12,10 +24,106 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    private static volatile boolean sAodEnabled = true;
+    private static volatile boolean sAodOnLockEnabled = true;
+    private static volatile boolean sLockedAodSession = false;
+
+    private volatile boolean isForegroundActivity = false;
+    private long lastLockWakeElapsedMs = 0L;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private PowerManager.WakeLock pendingWakeLock = null;
+    private boolean screenReceiverRegistered = false;
+
     private float lastSafeTopDp = 0f;
     private float lastSafeBottomDp = 0f;
     private float lastSafeLeftDp = 0f;
     private float lastSafeRightDp = 0f;
+
+    private final BroadcastReceiver screenStateReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (intent == null || intent.getAction() == null) {
+                return;
+            }
+            String action = intent.getAction();
+            if (Intent.ACTION_USER_PRESENT.equals(action)) {
+                sLockedAodSession = false;
+                releasePendingWakeLock();
+                setTurnScreenOnCompat(false);
+                syncShowWhenLockedFlag();
+                return;
+            }
+
+            if (Intent.ACTION_SCREEN_OFF.equals(action)) {
+                if (!isForegroundActivity || !sAodEnabled || !sAodOnLockEnabled) {
+                    return;
+                }
+                long now = SystemClock.elapsedRealtime();
+                if (!sLockedAodSession) {
+                    sLockedAodSession = true;
+                    lastLockWakeElapsedMs = now;
+                    setShowWhenLockedCompat(true);
+                    setTurnScreenOnCompat(true);
+                    WaterHapticsPlugin.notifyLockAodTrigger("lockEnter");
+                    AppCrashLogger.logEvent(
+                        MainActivity.this,
+                        "AOD",
+                        "Bloqueo dentro de la app -> activando AOD sobre pantalla de bloqueo"
+                    );
+                    mainHandler.postDelayed(() -> {
+                        if (!sLockedAodSession || isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        try {
+                            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                        } catch (Exception ignored) {
+                            // Ignorar si la ventana no está lista
+                        }
+                        wakeBrieflyForLockAod();
+                    }, 220L);
+                } else {
+                    if (now - lastLockWakeElapsedMs < 1800L) {
+                        return;
+                    }
+                    sLockedAodSession = false;
+                    releasePendingWakeLock();
+                    setTurnScreenOnCompat(false);
+                    try {
+                        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                    } catch (Exception ignored) {
+                        // Ignorar si la ventana no está lista
+                    }
+                    WaterHapticsPlugin.notifyLockAodTrigger("lockExit");
+                    AppCrashLogger.logEvent(
+                        MainActivity.this,
+                        "AOD",
+                        "Segundo toque de bloqueo -> apagando pantalla"
+                    );
+                }
+            }
+        }
+    };
+
+    static void updateAodConfig(Activity activity, boolean enabled, boolean onLockEnabled) {
+        sAodEnabled = enabled;
+        sAodOnLockEnabled = onLockEnabled;
+        if (activity instanceof MainActivity) {
+            final MainActivity main = (MainActivity) activity;
+            main.runOnUiThread(main::syncShowWhenLockedFlag);
+        }
+    }
+
+    static void clearLockedAodSession(Activity activity) {
+        sLockedAodSession = false;
+        if (activity instanceof MainActivity) {
+            final MainActivity main = (MainActivity) activity;
+            main.runOnUiThread(() -> {
+                main.releasePendingWakeLock();
+                main.setTurnScreenOnCompat(false);
+                main.syncShowWhenLockedFlag();
+            });
+        }
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -24,6 +132,12 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(WaterHapticsPlugin.class);
         registerPlugin(DiagnosticsPlugin.class);
         super.onCreate(savedInstanceState);
+
+        try {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        } catch (Exception ignored) {
+            // Ignorar en dispositivos que restringen orientación por política del sistema
+        }
 
         int initialBg = Color.parseColor("#06140E");
         Window window = getWindow();
@@ -56,13 +170,154 @@ public class MainActivity extends BridgeActivity {
             pushSafeAreaInsetsToWebView();
             return windowInsets;
         });
+
+        IntentFilter filter = new IntentFilter();
+        filter.addAction(Intent.ACTION_SCREEN_OFF);
+        filter.addAction(Intent.ACTION_USER_PRESENT);
+        try {
+            ContextCompat.registerReceiver(
+                this,
+                screenStateReceiver,
+                filter,
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            );
+            screenReceiverRegistered = true;
+        } catch (Exception e) {
+            AppCrashLogger.logEvent(this, "AOD", "No se pudo registrar receptor de bloqueo: " + e.getMessage());
+        }
     }
 
     @Override
     public void onResume() {
         super.onResume();
+        isForegroundActivity = true;
+        syncShowWhenLockedFlag();
         ViewCompat.requestApplyInsets(getWindow().getDecorView());
         pushSafeAreaInsetsToWebView();
+    }
+
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        isForegroundActivity = false;
+        sLockedAodSession = false;
+        releasePendingWakeLock();
+        setShowWhenLockedCompat(false);
+        setTurnScreenOnCompat(false);
+    }
+
+    @Override
+    public void onStop() {
+        PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+        if (pm != null && pm.isInteractive()) {
+            isForegroundActivity = false;
+            sLockedAodSession = false;
+            releasePendingWakeLock();
+            setShowWhenLockedCompat(false);
+        }
+        super.onStop();
+    }
+
+    @Override
+    public void onDestroy() {
+        mainHandler.removeCallbacksAndMessages(null);
+        releasePendingWakeLock();
+        if (screenReceiverRegistered) {
+            try {
+                unregisterReceiver(screenStateReceiver);
+            } catch (Exception ignored) {
+                // Ignorar si ya fue desregistrado
+            }
+            screenReceiverRegistered = false;
+        }
+        super.onDestroy();
+    }
+
+    private void syncShowWhenLockedFlag() {
+        setShowWhenLockedCompat(isForegroundActivity && sAodEnabled && sAodOnLockEnabled);
+    }
+
+    private void setShowWhenLockedCompat(boolean show) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                setShowWhenLocked(show);
+            } else {
+                applyLegacyShowWhenLocked(show);
+            }
+        } catch (Exception ignored) {
+            // Ignorar si la ventana aún no está disponible
+        }
+    }
+
+    private void setTurnScreenOnCompat(boolean turnOn) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                setTurnScreenOn(turnOn);
+            } else {
+                applyLegacyTurnScreenOn(turnOn);
+            }
+        } catch (Exception ignored) {
+            // Ignorar si la ventana aún no está disponible
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void applyLegacyShowWhenLocked(boolean show) {
+        Window window = getWindow();
+        if (show) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED);
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED);
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void applyLegacyTurnScreenOn(boolean turnOn) {
+        Window window = getWindow();
+        if (turnOn) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void wakeBrieflyForLockAod() {
+        try {
+            releasePendingWakeLock();
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            if (pm == null) {
+                return;
+            }
+            PowerManager.WakeLock wl = pm.newWakeLock(
+                PowerManager.SCREEN_DIM_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP,
+                "SimplePomodoro:LockAodWake"
+            );
+            wl.setReferenceCounted(false);
+            wl.acquire(1400L);
+            pendingWakeLock = wl;
+            mainHandler.postDelayed(() -> {
+                if (pendingWakeLock == wl) {
+                    releasePendingWakeLock();
+                }
+            }, 1450L);
+        } catch (Exception e) {
+            AppCrashLogger.logEvent(this, "AOD", "No se pudo despertar pantalla para AOD: " + e.getMessage());
+        }
+    }
+
+    private void releasePendingWakeLock() {
+        PowerManager.WakeLock wl = pendingWakeLock;
+        pendingWakeLock = null;
+        if (wl != null) {
+            try {
+                if (wl.isHeld()) {
+                    wl.release();
+                }
+            } catch (Exception ignored) {
+                // Ignorar si ya fue liberado
+            }
+        }
     }
 
     private void pushSafeAreaInsetsToWebView() {
