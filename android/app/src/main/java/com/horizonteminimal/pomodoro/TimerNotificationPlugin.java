@@ -125,6 +125,24 @@ public class TimerNotificationPlugin extends Plugin {
         String nextLabel = call.getString("nextLabel", "Siguiente fase");
         String nextFormattedTime = call.getString("nextFormattedTime", "");
 
+        long gen = TimerNotificationService.markActive();
+
+        Notification immediate = TimerNotificationHelper.buildTimerNotification(
+            context,
+            phase,
+            phaseLabel,
+            remainingMs,
+            totalMs,
+            isRunning ? endTimestamp : 0L,
+            isRunning
+        );
+        try {
+            NotificationManagerCompat.from(context)
+                .notify(TimerNotificationHelper.ONGOING_ID, immediate);
+        } catch (SecurityException secIgnored) {
+            // Permiso revocado en tiempo de ejecución
+        }
+
         Intent serviceIntent = new Intent(context, TimerNotificationService.class);
         serviceIntent.putExtra(TimerNotificationService.EXTRA_PHASE, phase);
         serviceIntent.putExtra(TimerNotificationService.EXTRA_PHASE_LABEL, phaseLabel);
@@ -136,25 +154,12 @@ public class TimerNotificationPlugin extends Plugin {
         serviceIntent.putExtra(TimerNotificationService.EXTRA_AUTO_ADVANCE, autoAdvance);
         serviceIntent.putExtra(TimerNotificationService.EXTRA_NEXT_LABEL, nextLabel);
         serviceIntent.putExtra(TimerNotificationService.EXTRA_NEXT_FORMATTED_TIME, nextFormattedTime);
+        serviceIntent.putExtra(TimerNotificationService.EXTRA_GENERATION, gen);
 
         try {
             ContextCompat.startForegroundService(context, serviceIntent);
         } catch (Exception ignored) {
-            Notification fallback = TimerNotificationHelper.buildTimerNotification(
-                context,
-                phase,
-                phaseLabel,
-                remainingMs,
-                totalMs,
-                isRunning ? endTimestamp : 0L,
-                isRunning
-            );
-            try {
-                NotificationManagerCompat.from(context)
-                    .notify(TimerNotificationHelper.ONGOING_ID, fallback);
-            } catch (SecurityException secIgnored) {
-                // Permiso revocado en tiempo de ejecución
-            }
+            // La notificación inmediata ya quedó publicada
         }
 
         call.resolve();

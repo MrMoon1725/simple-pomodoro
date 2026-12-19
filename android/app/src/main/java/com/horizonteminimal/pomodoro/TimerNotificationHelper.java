@@ -254,7 +254,8 @@ final class TimerNotificationHelper {
             .setContentText(formatted + " restantes")
             .setStyle(new NotificationCompat.DecoratedCustomViewStyle())
             .setCustomContentView(collapsed)
-            .setCustomBigContentView(expanded);
+            .setCustomBigContentView(expanded)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE);
 
         return builder.build();
     }

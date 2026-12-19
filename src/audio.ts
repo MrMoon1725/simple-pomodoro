@@ -350,12 +350,82 @@ export function playPhaseTransitionSound(targetPhase: PhaseType): void {
   }
 }
 
-export function playPhaseComplete(completedPhase: PhaseType, nextPhase?: PhaseType): void {
-  const fallbackPhase: PhaseType =
-    completedPhase === 'focus'
-      ? 'shortBreak'
-      : completedPhase === 'shortBreak'
-        ? 'focus'
-        : 'longBreak';
-  playPhaseTransitionSound(nextPhase ?? fallbackPhase);
+function playWarmPad(
+  ctx: AudioContext,
+  bus: GainNode,
+  t: number,
+  freqs: number[],
+  dur: number,
+  peak: number,
+  cutoff = 740,
+): void {
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(cutoff * 0.55, t);
+  lp.frequency.exponentialRampToValueAtTime(cutoff, t + dur * 0.32);
+  lp.frequency.exponentialRampToValueAtTime(cutoff * 0.42, t + dur);
+  lp.Q.setValueAtTime(0.55, t);
+
+  const out = ctx.createGain();
+  out.gain.setValueAtTime(0.0001, t);
+  out.gain.linearRampToValueAtTime(peak, t + Math.min(0.32, dur * 0.22));
+  out.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  lp.connect(out);
+  out.connect(bus);
+
+  freqs.forEach((f, idx) => {
+    [-5, 5].forEach((cents, sIdx) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, t);
+      osc.detune.setValueAtTime(cents, t);
+      g.gain.setValueAtTime(1 / (freqs.length * 2), t);
+      osc.connect(g);
+      if (typeof ctx.createStereoPanner === 'function') {
+        const p = ctx.createStereoPanner();
+        const basePan = freqs.length > 1 ? (idx / (freqs.length - 1) - 0.5) * 0.65 : 0;
+        p.pan.setValueAtTime(
+          Math.max(-0.85, Math.min(0.85, basePan + (sIdx === 0 ? -0.22 : 0.22))),
+          t,
+        );
+        g.connect(p);
+        p.connect(lp);
+      } else {
+        g.connect(lp);
+      }
+      osc.start(t);
+      osc.stop(t + dur + 0.08);
+    });
+  });
+}
+
+// Alarma relajante #4: Horizonte — olas en espejo sobre pad cálido D3 + A3 (~3.6s)
+export function playAlarmHorizonte(): void {
+  const ready = getReadyAudio();
+  if (!ready) return;
+  const { ctx, bus } = ready;
+  const t = ctx.currentTime + 0.015;
+
+  playWarmPad(ctx, bus, t, [146.83, 220.0], 3.5, 0.22, 740);
+
+  const wave1 = [
+    { f: 293.66, dt: 0.15, g: 0.2, p: -0.45 },
+    { f: 369.99, dt: 0.42, g: 0.19, p: -0.15 },
+    { f: 440.0, dt: 0.7, g: 0.19, p: 0.22 },
+    { f: 369.99, dt: 1.02, g: 0.16, p: 0.0 },
+    { f: 293.66, dt: 1.32, g: 0.16, p: -0.3 },
+  ];
+  wave1.forEach((n) => playRhodesNote(ctx, bus, t + n.dt, n.f, 1.15, n.g, n.p, false));
+
+  const wave2 = [
+    { f: 440.0, dt: 1.85, g: 0.14, p: 0.38 },
+    { f: 329.63, dt: 2.16, g: 0.14, p: 0.08 },
+    { f: 293.66, dt: 2.48, g: 0.16, p: -0.22 },
+  ];
+  wave2.forEach((n) => playRhodesNote(ctx, bus, t + n.dt, n.f, 1.25, n.g, n.p, true));
+}
+
+export function playPhaseComplete(_completedPhase: PhaseType, _nextPhase?: PhaseType): void {
+  playAlarmHorizonte();
 }

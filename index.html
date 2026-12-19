@@ -86,6 +86,30 @@
           </button>
 
           <button
+            id="btn-history"
+            class="icon-btn"
+            type="button"
+            aria-label="Abrir historial (H)"
+            aria-haspopup="dialog"
+            title="Historial (H)"
+          >
+            <svg
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+              <path d="M3 3v5h5" />
+              <path d="M12 7v5l3 2" />
+            </svg>
+          </button>
+
+          <button
             id="btn-pin"
             class="icon-btn"
             type="button"
@@ -577,6 +601,10 @@
               <kbd>,</kbd>
               <span>Ajustes</span>
             </div>
+            <div class="shortcut-item">
+              <kbd>H</kbd>
+              <span>Historial</span>
+            </div>
           </div>
         </section>
 
@@ -587,6 +615,92 @@
         >
           Listo
         </button>
+      </div>
+    </dialog>
+
+    <dialog
+      id="history-dialog"
+      class="settings-dialog history-dialog"
+      aria-labelledby="history-title"
+    >
+      <div class="dialog-inner">
+        <div class="dialog-header">
+          <h2 id="history-title" class="dialog-title">Historial</h2>
+          <button
+            id="btn-close-history"
+            class="icon-btn"
+            type="button"
+            aria-label="Cerrar historial"
+          >
+            <svg
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M18 6L6 18" />
+              <path d="M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <div id="history-current-stage" class="history-stage-card">
+          <div class="history-stage-left">
+            <span id="history-stage-dot" class="phase-dot dot-focus" aria-hidden="true"></span>
+            <div>
+              <p class="history-stage-title">Etapa actual</p>
+              <p id="history-stage-label" class="history-stage-label">ENFOQUE 1/4</p>
+            </div>
+          </div>
+          <p id="history-stage-meta" class="history-stage-meta">25:00 · Pausado</p>
+        </div>
+
+        <div class="history-stats" aria-label="Resumen de progreso">
+          <div class="history-stat-card">
+            <p id="stat-today-focus" class="history-stat-value">0 min</p>
+            <p class="history-stat-label">Hoy</p>
+          </div>
+          <div class="history-stat-card">
+            <p id="stat-today-completed" class="history-stat-value">0</p>
+            <p class="history-stat-label">Completados</p>
+          </div>
+          <div class="history-stat-card">
+            <p id="stat-total-focus" class="history-stat-value">0 min</p>
+            <p class="history-stat-label">Total enfoque</p>
+          </div>
+        </div>
+
+        <div class="history-filters" role="group" aria-label="Filtrar historial">
+          <button type="button" class="history-filter-pill is-active" data-filter="all">Todas</button>
+          <button type="button" class="history-filter-pill" data-filter="focus">Enfoque</button>
+          <button type="button" class="history-filter-pill" data-filter="breaks">Descansos</button>
+        </div>
+
+        <div id="history-list" class="history-list" aria-live="polite"></div>
+        <p id="history-empty" class="history-empty">
+          Aún no hay sesiones registradas. Al completar, avanzar o reiniciar una etapa aparecerá aquí.
+        </p>
+
+        <div class="history-footer">
+          <button
+            id="btn-clear-history"
+            class="btn-pill btn-secondary history-clear-btn"
+            type="button"
+          >
+            Limpiar
+          </button>
+          <button
+            id="btn-done-history"
+            class="btn-pill btn-primary dialog-done"
+            type="button"
+          >
+            Cerrar
+          </button>
+        </div>
       </div>
     </dialog>
 

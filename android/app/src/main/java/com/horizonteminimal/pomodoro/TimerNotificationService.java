@@ -24,8 +24,17 @@ public class TimerNotificationService extends Service {
     static final String EXTRA_AUTO_ADVANCE = "autoAdvance";
     static final String EXTRA_NEXT_LABEL = "nextLabel";
     static final String EXTRA_NEXT_FORMATTED_TIME = "nextFormattedTime";
+    static final String EXTRA_GENERATION = "generation";
 
     private static volatile TimerNotificationService sInstance = null;
+    private static final java.util.concurrent.atomic.AtomicLong sGeneration =
+        new java.util.concurrent.atomic.AtomicLong(0L);
+    private static volatile boolean sShouldBeActive = false;
+
+    static long markActive() {
+        sShouldBeActive = true;
+        return sGeneration.incrementAndGet();
+    }
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private String phase = "focus";
@@ -88,6 +97,8 @@ public class TimerNotificationService extends Service {
     };
 
     static void stopAndClear(Context context) {
+        sShouldBeActive = false;
+        sGeneration.incrementAndGet();
         TimerNotificationService instance = sInstance;
         if (instance != null) {
             instance.isRunning = false;
@@ -112,6 +123,12 @@ public class TimerNotificationService extends Service {
     @Override
     public int onStartCommand(@Nullable Intent intent, int flags, int startId) {
         if (intent == null) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+
+        long gen = intent.getLongExtra(EXTRA_GENERATION, 0L);
+        if (!sShouldBeActive || (gen > 0L && gen < sGeneration.get())) {
             stopSelf();
             return START_NOT_STICKY;
         }
@@ -179,10 +196,12 @@ public class TimerNotificationService extends Service {
     public void onDestroy() {
         isRunning = false;
         handler.removeCallbacks(tickRunnable);
-        try {
-            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
-        } catch (Exception ignored) {
-            // Ignorar si ya fue detenido
+        if (!sShouldBeActive) {
+            try {
+                ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
+            } catch (Exception ignored) {
+                // Ignorar si ya fue detenido
+            }
         }
         if (sInstance == this) {
             sInstance = null;

@@ -15,6 +15,17 @@ import {
 } from './audio';
 import { FluidOrbController } from './fluidOrb';
 import {
+  clearHistory,
+  computeHistoryStats,
+  formatClockPair,
+  formatDurationCompact,
+  formatHistoryTimestamp,
+  loadHistory,
+  recordHistoryEntry,
+  type HistoryEntry,
+  type HistoryOutcome,
+} from './history';
+import {
   DURATION_LIMITS,
   PomodoroEngine,
   clampDuration,
@@ -69,6 +80,7 @@ const timerDisplay = getEl<HTMLElement>('timer-display');
 const btnReset = getEl<HTMLButtonElement>('btn-reset');
 const btnDownload = getEl<HTMLButtonElement>('btn-download');
 const btnSound = getEl<HTMLButtonElement>('btn-sound');
+const btnHistory = getEl<HTMLButtonElement>('btn-history');
 const iconSoundOn = getEl<SVGElement>('icon-sound-on');
 const iconSoundOff = getEl<SVGElement>('icon-sound-off');
 const btnPin = getEl<HTMLButtonElement>('btn-pin');
@@ -83,6 +95,22 @@ const btnNext = getEl<HTMLButtonElement>('btn-next');
 
 const segmentButtons = Array.from(
   document.querySelectorAll<HTMLButtonElement>('#segment-markers .segment-btn'),
+);
+
+const historyDialog = getEl<HTMLDialogElement>('history-dialog');
+const btnCloseHistory = getEl<HTMLButtonElement>('btn-close-history');
+const btnDoneHistory = getEl<HTMLButtonElement>('btn-done-history');
+const btnClearHistory = getEl<HTMLButtonElement>('btn-clear-history');
+const historyStageDot = getEl<HTMLElement>('history-stage-dot');
+const historyStageLabel = getEl<HTMLElement>('history-stage-label');
+const historyStageMeta = getEl<HTMLElement>('history-stage-meta');
+const statTodayFocus = getEl<HTMLElement>('stat-today-focus');
+const statTodayCompleted = getEl<HTMLElement>('stat-today-completed');
+const statTotalFocus = getEl<HTMLElement>('stat-total-focus');
+const historyList = getEl<HTMLElement>('history-list');
+const historyEmpty = getEl<HTMLElement>('history-empty');
+const historyFilterButtons = Array.from(
+  document.querySelectorAll<HTMLButtonElement>('.history-filter-pill'),
 );
 
 const downloadDialog = getEl<HTMLDialogElement>('download-dialog');
@@ -111,6 +139,9 @@ const toggleHaptics = getEl<HTMLButtonElement>('toggle-haptics');
 const engine = new PomodoroEngine(loadSettings());
 const fluidOrb = new FluidOrbController(orbStage, orbTrack, orbActive);
 
+let historyEntries: HistoryEntry[] = loadHistory();
+let historyFilter: 'all' | 'focus' | 'breaks' = 'all';
+let clearConfirmTimer: number | null = null;
 let backgroundInterval: number | null = null;
 let lastRenderedTitle = '';
 let lastAppliedPhase: PhaseType | null = null;
@@ -230,6 +261,10 @@ function render(): void {
     lastRenderedTitle = nextTitle;
   }
 
+  if (historyDialog.open) {
+    renderHistoryStage(snap, formatted);
+  }
+
   syncNotification(snap, formatted);
 }
 
@@ -276,10 +311,150 @@ function applySettings(partial: Partial<PomodoroSettings>): void {
   render();
 }
 
+const OUTCOME_LABELS: Record<HistoryOutcome, string> = {
+  completed: 'Completada',
+  skipped: 'Saltada',
+  reset: 'Reiniciada',
+};
+
+function renderHistoryStage(snap: PomodoroSnapshot, formatted: string): void {
+  historyStageDot.className = 'phase-dot';
+  if (snap.step.type === 'focus') {
+    historyStageDot.classList.add('dot-focus');
+  } else if (snap.step.type === 'shortBreak') {
+    historyStageDot.classList.add('dot-short');
+  } else {
+    historyStageDot.classList.add('dot-long');
+  }
+  historyStageLabel.textContent = snap.step.label;
+  historyStageMeta.textContent = `${formatted} · ${snap.isRunning ? 'En curso' : 'Pausado'}`;
+}
+
+function renderHistoryDialog(): void {
+  const snap = engine.getSnapshot();
+  renderHistoryStage(snap, formatTime(snap.remainingMs));
+
+  const stats = computeHistoryStats(historyEntries);
+  statTodayFocus.textContent = formatDurationCompact(stats.todayFocusSeconds);
+  statTodayCompleted.textContent = String(stats.todayCompletedFocus);
+  statTotalFocus.textContent = formatDurationCompact(stats.totalFocusSeconds);
+
+  for (const btn of historyFilterButtons) {
+    const active = btn.dataset.filter === historyFilter;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  }
+
+  const filtered = historyEntries.filter((entry) => {
+    if (historyFilter === 'focus') {
+      return entry.phase === 'focus';
+    }
+    if (historyFilter === 'breaks') {
+      return entry.phase === 'shortBreak' || entry.phase === 'longBreak';
+    }
+    return true;
+  });
+
+  historyList.textContent = '';
+  const isEmpty = filtered.length === 0;
+  setHidden(historyEmpty, !isEmpty);
+  setHidden(historyList, isEmpty);
+  btnClearHistory.disabled = historyEntries.length === 0;
+
+  for (const entry of filtered) {
+    const item = document.createElement('div');
+    item.className = 'history-item';
+
+    const main = document.createElement('div');
+    main.className = 'history-item-main';
+
+    const dot = document.createElement('span');
+    dot.className =
+      entry.phase === 'focus'
+        ? 'phase-dot dot-focus'
+        : entry.phase === 'shortBreak'
+          ? 'phase-dot dot-short'
+          : 'phase-dot dot-long';
+    dot.setAttribute('aria-hidden', 'true');
+
+    const textWrap = document.createElement('div');
+    textWrap.className = 'history-item-text';
+
+    const title = document.createElement('p');
+    title.className = 'history-item-title';
+    title.textContent = entry.phaseLabel;
+
+    const sub = document.createElement('p');
+    sub.className = 'history-item-sub';
+    sub.textContent = formatHistoryTimestamp(entry.timestamp);
+
+    textWrap.appendChild(title);
+    textWrap.appendChild(sub);
+    main.appendChild(dot);
+    main.appendChild(textWrap);
+
+    const right = document.createElement('div');
+    right.className = 'history-item-right';
+
+    const timeEl = document.createElement('span');
+    timeEl.className = 'history-time';
+    timeEl.textContent = `${formatClockPair(entry.elapsedSeconds)} / ${formatClockPair(entry.plannedSeconds)}`;
+
+    const badge = document.createElement('span');
+    badge.className = `history-outcome is-${entry.outcome}`;
+    badge.textContent = OUTCOME_LABELS[entry.outcome];
+
+    right.appendChild(timeEl);
+    right.appendChild(badge);
+
+    item.appendChild(main);
+    item.appendChild(right);
+    historyList.appendChild(item);
+  }
+}
+
+function resetClearHistoryConfirm(): void {
+  if (clearConfirmTimer !== null) {
+    window.clearTimeout(clearConfirmTimer);
+    clearConfirmTimer = null;
+  }
+  btnClearHistory.classList.remove('is-confirming');
+  btnClearHistory.textContent = 'Limpiar';
+}
+
+function openHistory(): void {
+  resetClearHistoryConfirm();
+  renderHistoryDialog();
+  if (!historyDialog.open) {
+    historyDialog.showModal();
+  }
+}
+
+function closeHistory(): void {
+  resetClearHistoryConfirm();
+  if (historyDialog.open) {
+    historyDialog.close();
+  }
+}
+
 function syncFrame(): void {
+  const beforeSnap = engine.getSnapshot();
   const result = engine.tick(Date.now());
   if (result.completed && result.completedPhase) {
     const settings = engine.getSettings();
+    const plannedSec = Math.round(engine.getDurationMs(result.completedPhase) / 1000);
+    historyEntries = recordHistoryEntry({
+      timestamp: Date.now(),
+      phase: result.completedPhase,
+      phaseLabel: result.completedLabel ?? result.completedPhase,
+      focusBlock: beforeSnap.step.focusBlock,
+      plannedSeconds: plannedSec,
+      elapsedSeconds: plannedSec,
+      outcome: 'completed',
+    });
+    if (historyDialog.open) {
+      renderHistoryDialog();
+    }
     if (settings.soundEnabled) {
       playPhaseComplete(result.completedPhase, result.newStep.type);
     }
@@ -341,18 +516,61 @@ function handleToggle(): void {
 function handleNextPhase(): void {
   unlockAudio();
   const settings = engine.getSettings();
+  const beforeSnap = engine.getSnapshot();
+  const elapsedSec = Math.round((beforeSnap.totalMs - beforeSnap.remainingMs) / 1000);
+  if (elapsedSec >= 1) {
+    historyEntries = recordHistoryEntry({
+      timestamp: Date.now(),
+      phase: beforeSnap.step.type,
+      phaseLabel: beforeSnap.step.label,
+      focusBlock: beforeSnap.step.focusBlock,
+      plannedSeconds: Math.round(beforeSnap.totalMs / 1000),
+      elapsedSeconds: elapsedSec,
+      outcome: 'skipped',
+    });
+  }
+
   hapticPhaseSwitch(settings.hapticsEnabled);
-  engine.nextPhase(Date.now(), false);
+  engine.nextPhase(Date.now(), true);
   if (settings.soundEnabled) {
     playPhaseTransitionSound(engine.getSnapshot().step.type);
   }
   fluidOrb.triggerStartPulse();
+  restartButtonWave('pulse-start');
   render();
+
+  if (historyDialog.open) {
+    renderHistoryDialog();
+  }
+
+  if (settings.notificationsEnabled && !hasRequestedNotificationPermission) {
+    hasRequestedNotificationPermission = true;
+    void ensureNotificationPermission().then((granted) => {
+      if (granted) {
+        const snap = engine.getSnapshot();
+        syncNotification(snap, formatTime(snap.remainingMs), true);
+      }
+    });
+  }
 }
 
 function handleReset(): void {
   unlockAudio();
   const settings = engine.getSettings();
+  const beforeSnap = engine.getSnapshot();
+  const elapsedSec = Math.round((beforeSnap.totalMs - beforeSnap.remainingMs) / 1000);
+  if (elapsedSec >= 1) {
+    historyEntries = recordHistoryEntry({
+      timestamp: Date.now(),
+      phase: beforeSnap.step.type,
+      phaseLabel: beforeSnap.step.label,
+      focusBlock: beforeSnap.step.focusBlock,
+      plannedSeconds: Math.round(beforeSnap.totalMs / 1000),
+      elapsedSeconds: elapsedSec,
+      outcome: 'reset',
+    });
+  }
+
   if (settings.soundEnabled) {
     playResetSound();
   }
@@ -360,6 +578,10 @@ function handleReset(): void {
   engine.resetPhase();
   fluidOrb.triggerPausePulse();
   render();
+
+  if (historyDialog.open) {
+    renderHistoryDialog();
+  }
 }
 
 function handleToggleSound(): void {
@@ -400,6 +622,50 @@ btnSound.addEventListener('click', handleToggleSound);
 btnSettings.addEventListener('click', () => {
   hapticTap(engine.getSettings().hapticsEnabled);
   openSettings();
+});
+
+btnHistory.addEventListener('click', () => {
+  hapticTap(engine.getSettings().hapticsEnabled);
+  openHistory();
+});
+
+btnCloseHistory.addEventListener('click', closeHistory);
+btnDoneHistory.addEventListener('click', closeHistory);
+
+historyDialog.addEventListener('click', (event) => {
+  if (event.target === historyDialog) {
+    closeHistory();
+  }
+});
+
+for (const btn of historyFilterButtons) {
+  btn.addEventListener('click', () => {
+    const nextFilter = btn.dataset.filter;
+    if (nextFilter !== 'all' && nextFilter !== 'focus' && nextFilter !== 'breaks') {
+      return;
+    }
+    hapticTap(engine.getSettings().hapticsEnabled);
+    historyFilter = nextFilter;
+    renderHistoryDialog();
+  });
+}
+
+btnClearHistory.addEventListener('click', () => {
+  if (historyEntries.length === 0) {
+    return;
+  }
+  hapticTap(engine.getSettings().hapticsEnabled);
+  if (clearConfirmTimer === null) {
+    btnClearHistory.classList.add('is-confirming');
+    btnClearHistory.textContent = '¿Seguro? Tocar otra vez';
+    clearConfirmTimer = window.setTimeout(() => {
+      resetClearHistoryConfirm();
+    }, 3000);
+    return;
+  }
+  historyEntries = clearHistory();
+  resetClearHistoryConfirm();
+  renderHistoryDialog();
 });
 
 btnPin.addEventListener('click', async () => {
@@ -562,7 +828,7 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
-// Atajos de teclado (Espacio, N, R, ,)
+// Atajos de teclado (Espacio, N, R, ,, H)
 document.addEventListener('keydown', (event) => {
   if (event.ctrlKey || event.metaKey || event.altKey) {
     return;
@@ -579,10 +845,13 @@ document.addEventListener('keydown', (event) => {
     return;
   }
 
-  if (settingsDialog.open || downloadDialog.open) {
+  if (settingsDialog.open || downloadDialog.open || historyDialog.open) {
     if (settingsDialog.open && event.key === ',') {
       event.preventDefault();
       closeSettings();
+    } else if (historyDialog.open && event.key.toLowerCase() === 'h') {
+      event.preventDefault();
+      closeHistory();
     }
     return;
   }
@@ -606,6 +875,9 @@ document.addEventListener('keydown', (event) => {
   } else if (event.key === ',') {
     event.preventDefault();
     openSettings();
+  } else if (lower === 'h') {
+    event.preventDefault();
+    openHistory();
   }
 });
 
