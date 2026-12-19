@@ -4,7 +4,14 @@ import '@fontsource/plus-jakarta-sans/700.css';
 import '@fontsource/plus-jakarta-sans/800.css';
 import './styles.css';
 
-import { playPhaseComplete, unlockAudio } from './audio';
+import {
+  playPauseSound,
+  playPhaseComplete,
+  playPhaseTransitionSound,
+  playResetSound,
+  playStartSound,
+  unlockAudio,
+} from './audio';
 import { FluidOrbController } from './fluidOrb';
 import {
   DURATION_LIMITS,
@@ -265,7 +272,7 @@ function syncFrame(): void {
   if (result.completed && result.completedPhase) {
     const settings = engine.getSettings();
     if (settings.soundEnabled) {
-      playPhaseComplete(result.completedPhase);
+      playPhaseComplete(result.completedPhase, result.newStep.type);
     }
     hapticPhaseComplete(settings.hapticsEnabled);
     notifyPhaseComplete({
@@ -294,10 +301,16 @@ function handleToggle(): void {
   engine.toggle(Date.now());
 
   if (!wasRunning) {
+    if (settings.soundEnabled) {
+      playStartSound();
+    }
     hapticDropletStart(settings.hapticsEnabled);
     fluidOrb.triggerStartPulse();
     restartButtonWave('pulse-start');
   } else {
+    if (settings.soundEnabled) {
+      playPauseSound();
+    }
     hapticDropletPause(settings.hapticsEnabled);
     fluidOrb.triggerPausePulse();
     restartButtonWave('pulse-pause');
@@ -318,15 +331,23 @@ function handleToggle(): void {
 
 function handleNextPhase(): void {
   unlockAudio();
-  hapticPhaseSwitch(engine.getSettings().hapticsEnabled);
+  const settings = engine.getSettings();
+  hapticPhaseSwitch(settings.hapticsEnabled);
   engine.nextPhase(Date.now(), false);
+  if (settings.soundEnabled) {
+    playPhaseTransitionSound(engine.getSnapshot().step.type);
+  }
   fluidOrb.triggerStartPulse();
   render();
 }
 
 function handleReset(): void {
   unlockAudio();
-  hapticDropletPause(engine.getSettings().hapticsEnabled);
+  const settings = engine.getSettings();
+  if (settings.soundEnabled) {
+    playResetSound();
+  }
+  hapticDropletPause(settings.hapticsEnabled);
   engine.resetPhase();
   fluidOrb.triggerPausePulse();
   render();
@@ -384,8 +405,12 @@ for (const btn of segmentButtons) {
     const block = Number(btn.dataset.block) as 1 | 2 | 3 | 4;
     if (block < 1 || block > 4) return;
     unlockAudio();
-    hapticPhaseSwitch(engine.getSettings().hapticsEnabled);
+    const settings = engine.getSettings();
+    hapticPhaseSwitch(settings.hapticsEnabled);
     engine.jumpToFocusBlock(block);
+    if (settings.soundEnabled) {
+      playPhaseTransitionSound(engine.getSnapshot().step.type);
+    }
     render();
   });
 }
