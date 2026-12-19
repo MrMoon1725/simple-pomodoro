@@ -75,7 +75,12 @@ interface TimerNotificationCapacitorPlugin {
   checkPermissions: () => Promise<NotificationPermissionStatus>;
   requestPermissions: () => Promise<NotificationPermissionStatus>;
   updateTimer: (payload: TimerNotificationPayload) => Promise<void>;
-  playAlarm: (options: { repeat: boolean; volume: number; completionKey: string }) => Promise<void>;
+  playAlarm: (options: {
+    repeat: boolean;
+    volume: number;
+    vibrate: boolean;
+    completionKey: string;
+  }) => Promise<void>;
   stopAlarm: () => Promise<void>;
   setAlarmVolume: (options: { volume: number }) => Promise<void>;
   showPhaseComplete: (payload: PhaseCompleteNotificationPayload) => Promise<void>;
@@ -137,8 +142,7 @@ export async function initPlatform(): Promise<{ alwaysOnTop: boolean }> {
   if (isCapacitorNative()) {
     document.documentElement.classList.add('is-native');
     try {
-      await StatusBar.setOverlaysWebView({ overlay: false });
-      await StatusBar.setBackgroundColor({ color: PHASE_THEMES.focus.backgroundColor });
+      await StatusBar.setOverlaysWebView({ overlay: true });
       await StatusBar.setStyle({ style: Style.Dark });
       await WaterHaptics.setSystemPhaseColors(PHASE_THEMES.focus);
     } catch {
@@ -163,7 +167,6 @@ export function applyPhaseTheme(phase: PhaseType): void {
 
   if (isCapacitorNative()) {
     void WaterHaptics.setSystemPhaseColors(theme).catch(() => undefined);
-    void StatusBar.setBackgroundColor({ color: theme.backgroundColor }).catch(() => undefined);
     void StatusBar.setStyle({ style: Style.Dark }).catch(() => undefined);
   }
 }
@@ -316,6 +319,7 @@ export function clearTimerNotification(): void {
 export function playNativeAlarm(options: {
   repeat: boolean;
   volume: number;
+  vibrate: boolean;
   completionKey: string;
 }): void {
   if (!isCapacitorNative()) {

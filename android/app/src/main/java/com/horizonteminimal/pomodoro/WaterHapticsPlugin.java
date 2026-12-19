@@ -20,8 +20,6 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 
 @CapacitorPlugin(name = "WaterHaptics")
 public class WaterHapticsPlugin extends Plugin {
-    private static final Object ALARM_HAPTIC_LOCK = new Object();
-    private static String lastAlarmHapticKey = "";
 
     private static Vibrator getVibrator(Context context) {
         if (context == null) {
@@ -44,7 +42,7 @@ public class WaterHapticsPlugin extends Plugin {
         return (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
     }
 
-    private static void playEffectWithUsage(Vibrator vibrator, VibrationEffect effect, int usage) {
+    private static void playEffectWithUsage(Context context, Vibrator vibrator, VibrationEffect effect, int usage) {
         if (vibrator == null || effect == null) {
             return;
         }
@@ -55,8 +53,15 @@ public class WaterHapticsPlugin extends Plugin {
             } else {
                 vibrator.vibrate(effect);
             }
-        } catch (Exception ignored) {
-            // Ignorar si el dispositivo restringe vibración háptica en este modo
+        } catch (Exception e) {
+            if (context != null) {
+                AppCrashLogger.logEvent(context, "WaterHaptics", "Fallback vibrate tras error con usage=" + usage + ": " + e.getMessage());
+            }
+            try {
+                vibrator.vibrate(effect);
+            } catch (Exception ignored) {
+                // Ignorar si el dispositivo restringe vibración háptica en este modo
+            }
         }
     }
 
@@ -64,7 +69,7 @@ public class WaterHapticsPlugin extends Plugin {
         int usage = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
             ? VibrationAttributes.USAGE_TOUCH
             : 0;
-        playEffectWithUsage(vibrator, effect, usage);
+        playEffectWithUsage(getContext(), vibrator, effect, usage);
     }
 
     private static long clampDuration(long desiredMs, VibratorEnvelopeEffectInfo info) {
@@ -454,38 +459,8 @@ public class WaterHapticsPlugin extends Plugin {
         call.resolve();
     }
 
-    private static boolean tryEnvelopeAlarmWaterDrops(Vibrator vibrator) {
-        if (!canUseEnvelope(vibrator, 9)) {
-            return false;
-        }
-        try {
-            VibratorEnvelopeEffectInfo info = vibrator.getEnvelopeEffectInfo();
-            VibrationEffect effect = new VibrationEffect.BasicEnvelopeBuilder()
-                .setInitialSharpness(0.18f)
-                // Gota 1 (más clara)
-                .addControlPoint(0.36f, 0.28f, clampDuration(18L, info))
-                .addControlPoint(0.78f, 0.84f, clampDuration(26L, info))
-                .addControlPoint(0.0f, 0.34f, clampDuration(42L, info))
-                // Gota 2 (eco medio)
-                .addControlPoint(0.0f, 0.22f, clampDuration(105L, info))
-                .addControlPoint(0.56f, 0.68f, clampDuration(24L, info))
-                .addControlPoint(0.0f, 0.28f, clampDuration(40L, info))
-                // Gota 3 (eco suave)
-                .addControlPoint(0.0f, 0.18f, clampDuration(100L, info))
-                .addControlPoint(0.34f, 0.50f, clampDuration(20L, info))
-                .addControlPoint(0.0f, 0.18f, clampDuration(44L, info))
-                .build();
-            int usage = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                ? VibrationAttributes.USAGE_ALARM
-                : 0;
-            playEffectWithUsage(vibrator, effect, usage);
-            return true;
-        } catch (Exception ignored) {
-            return false;
-        }
-    }
-
     private static void playFallbackWaveformWithUsage(
+        Context context,
         Vibrator vibrator,
         long[] timings,
         int[] amplitudes,
@@ -493,35 +468,21 @@ public class WaterHapticsPlugin extends Plugin {
         int usage
     ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && vibrator.hasAmplitudeControl()) {
-            playEffectWithUsage(vibrator, VibrationEffect.createWaveform(timings, amplitudes, -1), usage);
+            playEffectWithUsage(context, vibrator, VibrationEffect.createWaveform(timings, amplitudes, -1), usage);
             return;
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            playEffectWithUsage(vibrator, VibrationEffect.createPredefined(predefinedEffect), usage);
+            playEffectWithUsage(context, vibrator, VibrationEffect.createPredefined(predefinedEffect), usage);
             return;
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            playEffectWithUsage(vibrator, VibrationEffect.createOneShot(18L, VibrationEffect.DEFAULT_AMPLITUDE), usage);
+            playEffectWithUsage(context, vibrator, VibrationEffect.createOneShot(18L, VibrationEffect.DEFAULT_AMPLITUDE), usage);
         }
     }
 
-    static void playAlarmWaterDrops(Context context, String completionKey) {
-        String safeKey = completionKey == null ? "" : completionKey.trim();
-        synchronized (ALARM_HAPTIC_LOCK) {
-            if (!safeKey.isEmpty() && safeKey.equals(lastAlarmHapticKey)) {
-                return;
-            }
-            if (!safeKey.isEmpty()) {
-                lastAlarmHapticKey = safeKey;
-            }
-        }
-
+    static void playAlarmWaterDropsOnce(Context context) {
         Vibrator vibrator = getVibrator(context);
         if (vibrator == null || !vibrator.hasVibrator()) {
-            return;
-        }
-
-        if (tryEnvelopeAlarmWaterDrops(vibrator)) {
             return;
         }
 
@@ -536,16 +497,17 @@ public class WaterHapticsPlugin extends Plugin {
                 VibrationEffect.Composition.PRIMITIVE_TICK
             )) {
             VibrationEffect effect = VibrationEffect.startComposition()
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.35f, 0)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.74f, 20)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.30f, 38)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.28f, 135)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.56f, 20)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.22f, 36)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.20f, 125)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.36f, 24)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.45f, 0)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.90f, 22)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.42f, 40)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.38f, 150)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.72f, 22)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.34f, 38)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.30f, 140)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.55f, 20)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.24f, 36)
                 .compose();
-            playEffectWithUsage(vibrator, effect, usage);
+            playEffectWithUsage(context, vibrator, effect, usage);
             return;
         }
 
@@ -555,29 +517,42 @@ public class WaterHapticsPlugin extends Plugin {
                 VibrationEffect.Composition.PRIMITIVE_TICK
             )) {
             VibrationEffect effect = VibrationEffect.startComposition()
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.70f, 0)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.30f, 36)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.50f, 140)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.85f, 0)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.40f, 38)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.65f, 145)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.32f, 36)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.45f, 140)
                 .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.22f, 34)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.30f, 135)
                 .compose();
-            playEffectWithUsage(vibrator, effect, usage);
+            playEffectWithUsage(context, vibrator, effect, usage);
             return;
         }
 
         playFallbackWaveformWithUsage(
+            context,
             vibrator,
-            new long[] { 0, 14, 24, 10, 130, 12, 22, 9, 125, 10, 18, 7 },
-            new int[] { 0, 155, 0, 75, 0, 118, 0, 58, 0, 82, 0, 40 },
+            new long[] { 0, 18, 28, 12, 145, 16, 26, 11, 135, 14, 22, 9 },
+            new int[] { 0, 210, 0, 115, 0, 170, 0, 90, 0, 130, 0, 65 },
             VibrationEffect.EFFECT_DOUBLE_CLICK,
             usage
         );
     }
 
+    static void cancelVibration(Context context) {
+        Vibrator vibrator = getVibrator(context);
+        if (vibrator == null) {
+            return;
+        }
+        try {
+            vibrator.cancel();
+        } catch (Exception ignored) {
+            // Ignorar si el dispositivo restringe cancelar vibración
+        }
+    }
+
     @PluginMethod
     public void alarmWaterDrops(PluginCall call) {
-        String completionKey = call.getString("completionKey", "");
-        playAlarmWaterDrops(getContext(), completionKey);
+        playAlarmWaterDropsOnce(getContext());
         call.resolve();
     }
 
@@ -604,7 +579,7 @@ public class WaterHapticsPlugin extends Plugin {
                 window.getDecorView().setBackgroundColor(bgColor);
 
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-                    applyLegacyBarColors(window, bgColor);
+                    applyLegacyBarColors(window, Color.TRANSPARENT);
                 }
 
                 WindowInsetsControllerCompat controller =
@@ -618,8 +593,8 @@ public class WaterHapticsPlugin extends Plugin {
                             .setLabel("Simple Pomodoro")
                             .setPrimaryColor(bgColor)
                             .setBackgroundColor(bgColor)
-                            .setStatusBarColor(bgColor)
-                            .setNavigationBarColor(bgColor)
+                            .setStatusBarColor(Color.TRANSPARENT)
+                            .setNavigationBarColor(Color.TRANSPARENT)
                             .build();
                     activity.setTaskDescription(taskDescription);
                 }

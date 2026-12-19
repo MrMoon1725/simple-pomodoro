@@ -69,7 +69,7 @@ import {
   type TimerNotificationPayload,
 } from './platform';
 
-const APP_VERSION = '2.2.1';
+const APP_VERSION = '2.2.2';
 initLogger(APP_VERSION, getPlatformName());
 
 function getEl<T extends HTMLElement | SVGElement>(id: string): T {
@@ -674,23 +674,27 @@ function syncFrame(): void {
     if (historyDialog.open) {
       renderHistoryDialog();
     }
-    if (settings.soundEnabled) {
-      if (isCapacitorNative()) {
+    if (isCapacitorNative()) {
+      const shouldSound = settings.soundEnabled && settings.soundVolume > 0;
+      const shouldVibrate = settings.alarmHapticsEnabled;
+      if (shouldSound || shouldVibrate) {
         playNativeAlarm({
           repeat: settings.repeatAlarm,
-          volume: settings.soundVolume,
+          volume: shouldSound ? settings.soundVolume : 0,
+          vibrate: shouldVibrate,
           completionKey,
         });
         if (settings.repeatAlarm) {
           startRepeatingAlarm(result.completedPhase, result.newStep.type, true);
         }
-      } else if (settings.repeatAlarm) {
+      }
+    } else if (settings.soundEnabled) {
+      if (settings.repeatAlarm) {
         startRepeatingAlarm(result.completedPhase, result.newStep.type, false);
       } else {
         playPhaseComplete(result.completedPhase, result.newStep.type);
       }
     }
-    hapticAlarmWaterDrops(settings.alarmHapticsEnabled, completionKey);
     notifyPhaseComplete({
       completedPhase: result.completedPhase,
       completedLabel: result.completedLabel ?? result.completedPhase,

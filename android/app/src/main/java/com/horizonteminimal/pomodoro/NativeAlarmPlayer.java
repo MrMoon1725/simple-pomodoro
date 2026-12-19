@@ -19,6 +19,8 @@ final class NativeAlarmPlayer {
     private static int playCount = 0;
     private static boolean repeating = false;
     private static float volumeGain = 0.85f;
+    private static boolean vibrateEnabled = false;
+    private static Context lastAppContext = null;
     private static String lastCompletionKey = "";
     private static long lastPlayTimeMs = 0L;
     private static Runnable onFinishedCallback = null;
@@ -29,12 +31,13 @@ final class NativeAlarmPlayer {
         Context context,
         boolean repeat,
         int volumePercent,
+        boolean vibrate,
         String completionKey,
         Runnable onFinished
     ) {
         final Context appContext = context.getApplicationContext();
         final float vol = Math.max(0f, Math.min(1f, volumePercent / 100f));
-        if (vol <= 0f) {
+        if (vol <= 0f && !vibrate) {
             return;
         }
 
@@ -50,9 +53,11 @@ final class NativeAlarmPlayer {
 
             stopLocked();
 
+            lastAppContext = appContext;
             lastCompletionKey = safeKey;
             lastPlayTimeMs = now;
             volumeGain = vol;
+            vibrateEnabled = vibrate;
             repeating = repeat;
             playCount = 1;
             onFinishedCallback = onFinished;
@@ -67,6 +72,14 @@ final class NativeAlarmPlayer {
 
     private static void startOnceLocked(Context appContext) {
         releasePlayerLocked();
+
+        if (vibrateEnabled) {
+            WaterHapticsPlugin.playAlarmWaterDropsOnce(appContext);
+        }
+
+        if (volumeGain <= 0f) {
+            return;
+        }
 
         AssetFileDescriptor afd = null;
         MediaPlayer mp = null;
@@ -155,7 +168,7 @@ final class NativeAlarmPlayer {
                 } else {
                     playCount += 1;
                     startOnceLocked(appContext);
-                    if (playCount < MAX_REPEATS) {
+                    if (playCount < MAX_REPEATS || volumeGain <= 0f) {
                         scheduleNextLocked(appContext);
                     }
                 }
@@ -190,12 +203,16 @@ final class NativeAlarmPlayer {
     private static void stopLocked() {
         repeating = false;
         playCount = 0;
+        vibrateEnabled = false;
         onFinishedCallback = null;
         if (repeatRunnable != null) {
             MAIN_HANDLER.removeCallbacks(repeatRunnable);
             repeatRunnable = null;
         }
         releasePlayerLocked();
+        if (lastAppContext != null) {
+            WaterHapticsPlugin.cancelVibration(lastAppContext);
+        }
     }
 
     private static void releasePlayerLocked() {

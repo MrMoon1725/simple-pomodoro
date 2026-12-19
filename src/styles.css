@@ -115,10 +115,10 @@ button {
   display: flex;
   flex-direction: column;
   background-color: var(--bg);
-  padding-top: env(safe-area-inset-top, 0px);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-  padding-left: env(safe-area-inset-left, 0px);
-  padding-right: env(safe-area-inset-right, 0px);
+  padding-top: max(env(safe-area-inset-top, 0px), var(--safe-top, 0px));
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-bottom, 0px));
+  padding-left: max(env(safe-area-inset-left, 0px), var(--safe-left, 0px));
+  padding-right: max(env(safe-area-inset-right, 0px), var(--safe-right, 0px));
   transition: background-color 420ms ease;
 }
 
@@ -131,7 +131,7 @@ button {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background-color: var(--bg);
+  background-color: transparent;
   flex-shrink: 0;
   transition: background-color 420ms ease;
 }

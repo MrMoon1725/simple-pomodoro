@@ -178,11 +178,13 @@ public class TimerNotificationPlugin extends Plugin {
     public void playAlarm(PluginCall call) {
         boolean repeat = Boolean.TRUE.equals(call.getBoolean("repeat", false));
         int volume = Math.max(0, Math.min(100, (int) Math.round(call.getDouble("volume", 85.0))));
+        boolean vibrate = Boolean.TRUE.equals(call.getBoolean("vibrate", false));
         String completionKey = call.getString("completionKey", "");
         NativeAlarmPlayer.play(
             getContext(),
             repeat,
             volume,
+            vibrate,
             completionKey,
             () -> dispatchAction("stopAlarm")
         );

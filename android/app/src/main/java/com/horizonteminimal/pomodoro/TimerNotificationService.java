@@ -66,16 +66,14 @@ public class TimerNotificationService extends Service {
                 String completionKey = String.valueOf(endTimestamp);
                 TimerNotificationHelper.cancelAlert(TimerNotificationService.this);
 
-                if (alarmHapticsEnabled) {
-                    WaterHapticsPlugin.playAlarmWaterDrops(TimerNotificationService.this, completionKey);
-                }
-
                 boolean shouldPlaySound = soundEnabled && soundVolume > 0;
-                if (shouldPlaySound) {
+                boolean shouldAlert = shouldPlaySound || alarmHapticsEnabled;
+                if (shouldAlert) {
                     NativeAlarmPlayer.play(
                         TimerNotificationService.this,
                         repeatAlarm,
-                        soundVolume,
+                        shouldPlaySound ? soundVolume : 0,
+                        alarmHapticsEnabled,
                         completionKey,
                         () -> {
                             TimerNotificationPlugin.dispatchAction("stopAlarm");
@@ -86,7 +84,7 @@ public class TimerNotificationService extends Service {
                     );
                 }
 
-                if (repeatAlarm && shouldPlaySound) {
+                if (repeatAlarm && shouldAlert) {
                     isRunning = false;
                     isAlarmRinging = true;
                     if (TimerNotificationHelper.canPostNotifications(TimerNotificationService.this)) {
