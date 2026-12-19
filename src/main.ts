@@ -77,7 +77,7 @@ import {
   type TimerNotificationPayload,
 } from './platform';
 
-const APP_VERSION = '2.7.1';
+const APP_VERSION = '2.7.2';
 initLogger(APP_VERSION, getPlatformName());
 
 function getEl<T extends HTMLElement | SVGElement>(id: string): T {
@@ -166,10 +166,14 @@ const soundProfileRow = getEl<HTMLElement>('sound-profile-row');
 const soundProfileButtons = Array.from(
   document.querySelectorAll<HTMLButtonElement>('.sound-profile-pill'),
 );
+const repeatAlarmRow = getEl<HTMLElement>('repeat-alarm-row');
 const toggleRepeatAlarm = getEl<HTMLButtonElement>('toggle-repeat-alarm');
 const repeatAlarmHint = getEl<HTMLElement>('repeat-alarm-hint');
 const repeatCountRow = getEl<HTMLElement>('repeat-count-row');
 const inputAlarmRepeats = getEl<HTMLInputElement>('input-alarm-repeats');
+const alarmRepeatStepButtons = stepperButtons.filter(
+  (btn) => btn.dataset.stepTarget === 'input-alarm-repeats',
+);
 const toggleNotifications = getEl<HTMLButtonElement>('toggle-notifications');
 const toggleHaptics = getEl<HTMLButtonElement>('toggle-haptics');
 const toggleAlarmHaptics = getEl<HTMLButtonElement>('toggle-alarm-haptics');
@@ -763,10 +767,21 @@ function renderSettingsControls(settings: PomodoroSettings): void {
     btn.setAttribute('aria-pressed', String(active));
   }
   renderSoundState(settings.soundEnabled);
-  toggleRepeatAlarm.setAttribute('aria-checked', String(settings.repeatAlarm));
+  const repeatBlocked = settings.autoAdvance;
+  const repeatActive = !repeatBlocked && settings.repeatAlarm;
+  toggleRepeatAlarm.setAttribute('aria-checked', String(repeatActive));
+  toggleRepeatAlarm.disabled = repeatBlocked;
+  toggleRepeatAlarm.setAttribute('aria-disabled', String(repeatBlocked));
+  repeatAlarmRow.classList.toggle('is-muted', repeatBlocked);
+  repeatAlarmHint.textContent = repeatBlocked
+    ? 'Desactiva auto-avanzar fases para activarla'
+    : `Hasta ${settings.alarmRepeatCount} veces o hasta detenerla`;
   inputAlarmRepeats.value = String(settings.alarmRepeatCount);
-  repeatAlarmHint.textContent = `Hasta ${settings.alarmRepeatCount} veces o hasta detenerla`;
-  repeatCountRow.classList.toggle('is-muted', !settings.repeatAlarm);
+  inputAlarmRepeats.disabled = repeatBlocked;
+  repeatCountRow.classList.toggle('is-muted', repeatBlocked || !repeatActive);
+  for (const btn of alarmRepeatStepButtons) {
+    btn.disabled = repeatBlocked;
+  }
   inputVolume.value = String(settings.soundVolume);
   volumeValue.textContent = `${settings.soundVolume}%`;
   inputVolume.style.setProperty('--volume-pct', `${settings.soundVolume}%`);
@@ -1557,6 +1572,10 @@ inputSessions.addEventListener('change', () =>
   readDurationInput(inputSessions, 'sessionsBeforeLongBreak'),
 );
 inputAlarmRepeats.addEventListener('change', () => {
+  if (engine.getSettings().autoAdvance) {
+    inputAlarmRepeats.value = String(engine.getSettings().alarmRepeatCount);
+    return;
+  }
   const limits = DURATION_LIMITS.alarmRepeatCount;
   const fallback = engine.getSettings().alarmRepeatCount;
   const clamped = clampDuration(inputAlarmRepeats.value, limits.min, limits.max, fallback);
@@ -1566,6 +1585,7 @@ inputAlarmRepeats.addEventListener('change', () => {
 
 for (const btn of stepperButtons) {
   btn.addEventListener('click', () => {
+    if (btn.disabled) return;
     const targetId = btn.dataset.stepTarget;
     const delta = Number(btn.dataset.stepDelta || 0);
     if (!targetId || !delta) return;
@@ -1604,6 +1624,7 @@ for (const btn of stepperButtons) {
       );
       applySettings({ sessionsBeforeLongBreak: next });
     } else if (targetId === 'input-alarm-repeats') {
+      if (engine.getSettings().autoAdvance) return;
       const next = clampDuration(
         engine.getSettings().alarmRepeatCount + delta,
         DURATION_LIMITS.alarmRepeatCount.min,
@@ -1617,7 +1638,15 @@ for (const btn of stepperButtons) {
 
 toggleAutoAdvance.addEventListener('click', () => {
   hapticTap(engine.getSettings().hapticsEnabled);
-  applySettings({ autoAdvance: !engine.getSettings().autoAdvance });
+  const nextAuto = !engine.getSettings().autoAdvance;
+  if (nextAuto) {
+    applySettings({ autoAdvance: true, repeatAlarm: false });
+    if (isAlarmRinging) {
+      stopRepeatingAlarm();
+    }
+  } else {
+    applySettings({ autoAdvance: false });
+  }
 });
 
 toggleSound.addEventListener('click', () => {
@@ -1678,6 +1707,9 @@ for (const btn of soundProfileButtons) {
 }
 
 toggleRepeatAlarm.addEventListener('click', () => {
+  if (engine.getSettings().autoAdvance) {
+    return;
+  }
   hapticTap(engine.getSettings().hapticsEnabled);
   const nextVal = !engine.getSettings().repeatAlarm;
   applySettings({ repeatAlarm: nextVal });

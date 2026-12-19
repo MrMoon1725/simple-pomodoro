@@ -671,7 +671,9 @@
               </div>
             </section>
 
-            <section class="settings-card" aria-label="Flujo automático">
+            <section class="settings-card" aria-label="Flujo y fin de fase">
+              <p class="group-label">Flujo y fin de fase</p>
+
               <div class="toggle-row">
                 <span id="label-autoadvance" class="toggle-label">Auto-avanzar fases</span>
                 <button
@@ -685,6 +687,56 @@
                   <span class="switch-thumb" aria-hidden="true"></span>
                 </button>
               </div>
+
+              <div id="repeat-alarm-row" class="toggle-row repeat-alarm-row">
+                <div class="toggle-text-col">
+                  <span id="label-repeat-alarm" class="toggle-label">Repetir alarma al terminar</span>
+                  <span id="repeat-alarm-hint" class="toggle-hint">Hasta 15 veces o hasta detenerla</span>
+                </div>
+                <button
+                  id="toggle-repeat-alarm"
+                  class="switch"
+                  type="button"
+                  role="switch"
+                  aria-checked="false"
+                  aria-labelledby="label-repeat-alarm"
+                >
+                  <span class="switch-thumb" aria-hidden="true"></span>
+                </button>
+              </div>
+
+              <div id="repeat-count-row" class="duration-row repeat-count-row">
+                <label for="input-alarm-repeats" class="duration-label">Repeticiones</label>
+                <div class="stepper">
+                  <button
+                    type="button"
+                    class="stepper-btn"
+                    data-step-target="input-alarm-repeats"
+                    data-step-delta="-1"
+                    aria-label="Restar 1 repetición a la alarma"
+                  >
+                    −
+                  </button>
+                  <input
+                    id="input-alarm-repeats"
+                    class="duration-input"
+                    type="number"
+                    inputmode="numeric"
+                    min="2"
+                    max="60"
+                    value="15"
+                  />
+                  <button
+                    type="button"
+                    class="stepper-btn"
+                    data-step-target="input-alarm-repeats"
+                    data-step-delta="1"
+                    aria-label="Sumar 1 repetición a la alarma"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
             </section>
           </div>
 
@@ -696,8 +748,8 @@
             data-settings-panel="alerts"
             hidden
           >
-            <section class="settings-card" aria-label="Sonido y alarma">
-              <p class="group-label">Sonido y alarma</p>
+            <section class="settings-card" aria-label="Sonido">
+              <p class="group-label">Sonido</p>
 
               <div class="toggle-row">
                 <span id="label-sound" class="toggle-label">Sonido de aviso</span>
@@ -775,56 +827,6 @@
                     aria-pressed="false"
                   >
                     Piedra y Madera
-                  </button>
-                </div>
-              </div>
-
-              <div class="toggle-row">
-                <div class="toggle-text-col">
-                  <span id="label-repeat-alarm" class="toggle-label">Repetir alarma al terminar</span>
-                  <span id="repeat-alarm-hint" class="toggle-hint">Hasta 15 veces o hasta detenerla</span>
-                </div>
-                <button
-                  id="toggle-repeat-alarm"
-                  class="switch"
-                  type="button"
-                  role="switch"
-                  aria-checked="false"
-                  aria-labelledby="label-repeat-alarm"
-                >
-                  <span class="switch-thumb" aria-hidden="true"></span>
-                </button>
-              </div>
-
-              <div id="repeat-count-row" class="duration-row repeat-count-row">
-                <label for="input-alarm-repeats" class="duration-label">Repeticiones</label>
-                <div class="stepper">
-                  <button
-                    type="button"
-                    class="stepper-btn"
-                    data-step-target="input-alarm-repeats"
-                    data-step-delta="-1"
-                    aria-label="Restar 1 repetición a la alarma"
-                  >
-                    −
-                  </button>
-                  <input
-                    id="input-alarm-repeats"
-                    class="duration-input"
-                    type="number"
-                    inputmode="numeric"
-                    min="2"
-                    max="60"
-                    value="15"
-                  />
-                  <button
-                    type="button"
-                    class="stepper-btn"
-                    data-step-target="input-alarm-repeats"
-                    data-step-delta="1"
-                    aria-label="Sumar 1 repetición a la alarma"
-                  >
-                    +
                   </button>
                 </div>
               </div>
@@ -1050,7 +1052,7 @@
               <p class="group-label">Acerca de</p>
               <div class="about-row">
                 <span>Simple Pomodoro</span>
-                <span class="about-version">v2.7.1</span>
+                <span class="about-version">v2.7.2</span>
               </div>
             </section>
           </div>

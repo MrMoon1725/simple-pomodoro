@@ -326,11 +326,11 @@ public class TimerNotificationService extends Service {
         soundEnabled = intent.getBooleanExtra(EXTRA_SOUND_ENABLED, true);
         String nextProfile = intent.getStringExtra(EXTRA_SOUND_PROFILE);
         soundProfile = (nextProfile == null || nextProfile.isEmpty()) ? "rhodes" : nextProfile;
-        repeatAlarm = intent.getBooleanExtra(EXTRA_REPEAT_ALARM, false);
+        autoAdvance = intent.getBooleanExtra(EXTRA_AUTO_ADVANCE, false);
+        repeatAlarm = !autoAdvance && intent.getBooleanExtra(EXTRA_REPEAT_ALARM, false);
         alarmRepeatCount = Math.max(2, Math.min(60, intent.getIntExtra(EXTRA_ALARM_REPEAT_COUNT, 15)));
         soundVolume = Math.max(0, Math.min(100, intent.getIntExtra(EXTRA_SOUND_VOLUME, 85)));
         alarmHapticsEnabled = intent.getBooleanExtra(EXTRA_ALARM_HAPTICS_ENABLED, true);
-        autoAdvance = intent.getBooleanExtra(EXTRA_AUTO_ADVANCE, false);
         nextPhase = intent.getStringExtra(EXTRA_NEXT_PHASE);
         if (nextPhase == null || nextPhase.isEmpty()) nextPhase = "shortBreak";
         nextLabel = intent.getStringExtra(EXTRA_NEXT_LABEL);

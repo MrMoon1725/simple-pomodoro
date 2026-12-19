@@ -1217,10 +1217,12 @@ html.is-native .settings-dialog {
   font-weight: 700;
 }
 
+.repeat-alarm-row,
 .repeat-count-row {
   transition: opacity 180ms ease;
 }
 
+.repeat-alarm-row.is-muted,
 .repeat-count-row.is-muted {
   opacity: 0.48;
 }
@@ -1355,6 +1357,14 @@ html.is-native .settings-dialog {
   border-color: var(--phase-color);
 }
 
+.stepper-btn:disabled {
+  cursor: not-allowed;
+}
+
+.stepper-btn:disabled:hover {
+  border-color: var(--border-control);
+}
+
 .duration-input {
   width: 58px;
   height: 40px;
@@ -1368,6 +1378,10 @@ html.is-native .settings-dialog {
   text-align: center;
   padding: 0 4px;
   -moz-appearance: textfield;
+}
+
+.duration-input:disabled {
+  cursor: not-allowed;
 }
 
 .duration-input::-webkit-outer-spin-button,
@@ -1405,6 +1419,10 @@ html.is-native .settings-dialog {
   transition:
     background-color 140ms ease,
     border-color 140ms ease;
+}
+
+.switch:disabled {
+  cursor: not-allowed;
 }
 
 .switch-thumb {

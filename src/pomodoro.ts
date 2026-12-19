@@ -150,6 +150,14 @@ export function clampDuration(value: unknown, min: number, max: number, fallback
 }
 
 export function sanitizeSettings(raw: Partial<PomodoroSettings> | null | undefined): PomodoroSettings {
+  const autoAdvance =
+    typeof raw?.autoAdvance === 'boolean' ? raw.autoAdvance : DEFAULT_SETTINGS.autoAdvance;
+  const repeatAlarm = autoAdvance
+    ? false
+    : typeof raw?.repeatAlarm === 'boolean'
+      ? raw.repeatAlarm
+      : DEFAULT_SETTINGS.repeatAlarm;
+
   return {
     focusMinutes: clampDuration(
       raw?.focusMinutes,
@@ -175,8 +183,7 @@ export function sanitizeSettings(raw: Partial<PomodoroSettings> | null | undefin
       DURATION_LIMITS.sessionsBeforeLongBreak.max,
       DEFAULT_SETTINGS.sessionsBeforeLongBreak,
     ),
-    autoAdvance:
-      typeof raw?.autoAdvance === 'boolean' ? raw.autoAdvance : DEFAULT_SETTINGS.autoAdvance,
+    autoAdvance,
     soundEnabled:
       typeof raw?.soundEnabled === 'boolean' ? raw.soundEnabled : DEFAULT_SETTINGS.soundEnabled,
     soundVolume: clampDuration(
@@ -193,8 +200,7 @@ export function sanitizeSettings(raw: Partial<PomodoroSettings> | null | undefin
       raw?.soundProfile === 'stone'
         ? raw.soundProfile
         : DEFAULT_SETTINGS.soundProfile,
-    repeatAlarm:
-      typeof raw?.repeatAlarm === 'boolean' ? raw.repeatAlarm : DEFAULT_SETTINGS.repeatAlarm,
+    repeatAlarm,
     alarmRepeatCount: clampDuration(
       raw?.alarmRepeatCount,
       DURATION_LIMITS.alarmRepeatCount.min,
