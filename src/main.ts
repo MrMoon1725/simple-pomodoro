@@ -825,13 +825,13 @@ function handleResetCycle(): void {
     window.clearTimeout(cycleSpinTimer);
     cycleSpinTimer = null;
   }
-  btnResetCycle.classList.remove('is-spinning');
+  btnResetCycle.classList.remove('is-rewinding');
   void btnResetCycle.getBoundingClientRect();
-  btnResetCycle.classList.add('is-spinning');
+  btnResetCycle.classList.add('is-rewinding');
   cycleSpinTimer = window.setTimeout(() => {
-    btnResetCycle.classList.remove('is-spinning');
+    btnResetCycle.classList.remove('is-rewinding');
     cycleSpinTimer = null;
-  }, 380);
+  }, 400);
 
   render();
 

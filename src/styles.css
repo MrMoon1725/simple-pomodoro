@@ -849,58 +849,80 @@ html.is-electron .icon-btn {
   transition: color 320ms ease;
 }
 
-.cycle-bar {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  max-width: 100%;
-  flex-wrap: wrap;
-}
-
 .cycle-reset-btn {
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border-radius: 50%;
-  border: 1px solid var(--border-subtle);
-  background-color: var(--surface-muted);
-  color: var(--text-secondary);
+  height: 40px;
+  padding: 0 16px;
+  margin-top: 6px;
+  border-radius: 14px;
+  border: 1.5px solid var(--border-control);
+  background-color: var(--phase-halo);
+  color: var(--phase-color);
+  font-size: 0.84rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 8px;
   cursor: pointer;
   flex-shrink: 0;
   transition:
-    border-color 150ms ease,
-    color 150ms ease,
-    opacity 160ms ease,
+    border-color 180ms ease,
+    background-color 180ms ease,
+    color 180ms ease,
+    opacity 180ms ease,
     transform 140ms ease;
+}
+
+.cycle-reset-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.cycle-reset-label {
+  line-height: 1;
 }
 
 .cycle-reset-btn:hover {
   border-color: var(--phase-color);
-  color: var(--phase-color);
+  background-color: var(--surface-muted);
 }
 
 .cycle-reset-btn:active {
-  transform: scale(0.9);
+  transform: scale(0.95);
 }
 
 .cycle-reset-btn.is-idle {
-  opacity: 0.42;
+  background-color: var(--surface-elevated);
+  border-color: var(--border-subtle);
+  color: var(--text-muted);
+  opacity: 0.68;
 }
 
-.cycle-reset-btn.is-spinning svg {
-  animation: cycleResetSpin 360ms cubic-bezier(0.34, 1.56, 0.64, 1);
+.cycle-reset-btn.is-idle:hover {
+  border-color: var(--border-control);
+  background-color: var(--surface-muted);
+  color: var(--text-secondary);
+  opacity: 0.92;
 }
 
-@keyframes cycleResetSpin {
+.cycle-reset-btn.is-rewinding .cycle-reset-icon {
+  animation: cycleResetKick 380ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes cycleResetKick {
   0% {
-    transform: rotate(0deg);
+    transform: translateX(0) scale(1);
+  }
+  35% {
+    transform: translateX(-4px) scale(0.92);
+  }
+  70% {
+    transform: translateX(1.5px) scale(1.04);
   }
   100% {
-    transform: rotate(-360deg);
+    transform: translateX(0) scale(1);
   }
 }
 
@@ -1855,6 +1877,12 @@ html.is-electron .icon-btn {
 
   .cycle-footer {
     margin-top: 0;
+  }
+
+  .cycle-reset-btn {
+    height: 34px;
+    padding: 0 12px;
+    font-size: 0.78rem;
   }
 }
 
