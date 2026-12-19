@@ -386,6 +386,79 @@ html.is-electron .icon-btn {
   user-select: none;
 }
 
+.timer-display[hidden],
+.stop-alarm-btn[hidden] {
+  display: none;
+}
+
+.stop-alarm-btn {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 156px;
+  height: 156px;
+  padding: 16px;
+  border-radius: 50%;
+  border: none;
+  background-color: var(--phase-color);
+  color: var(--text-on-accent);
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: 0 0 0 0 var(--phase-halo);
+  animation: alarmBtnPulse 2s ease-in-out infinite;
+  transition: transform 140ms ease;
+}
+
+.stop-alarm-btn:active {
+  transform: scale(0.94);
+}
+
+.stop-alarm-btn:focus-visible {
+  outline: 3px solid var(--text-primary);
+  outline-offset: 4px;
+}
+
+.stop-alarm-icon {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+}
+
+.stop-alarm-label {
+  font-size: 0.92rem;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+}
+
+@keyframes alarmBtnPulse {
+  0% {
+    box-shadow: 0 0 0 0 var(--phase-halo);
+  }
+  70% {
+    box-shadow: 0 0 0 18px transparent;
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+.toggle-text-col {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.toggle-hint {
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
 /* Controles principales con ondas táctiles de gota */
 .controls {
   display: flex;
@@ -1397,6 +1470,11 @@ html.is-electron .icon-btn {
     font-size: clamp(2.8rem, 13.5vw, 4.1rem);
   }
 
+  .stop-alarm-btn {
+    width: 138px;
+    height: 138px;
+  }
+
   .controls {
     flex-direction: row;
     flex-wrap: nowrap;
@@ -1449,6 +1527,22 @@ html.is-electron .icon-btn {
 
   .timer-display {
     font-size: 2.85rem;
+  }
+
+  .stop-alarm-btn {
+    width: 116px;
+    height: 116px;
+    padding: 12px;
+    gap: 5px;
+  }
+
+  .stop-alarm-icon {
+    width: 24px;
+    height: 24px;
+  }
+
+  .stop-alarm-label {
+    font-size: 0.82rem;
   }
 
   .btn-pill {

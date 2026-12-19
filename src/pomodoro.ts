@@ -15,6 +15,7 @@ export interface PomodoroSettings {
   autoAdvance: boolean;
   soundEnabled: boolean;
   soundVolume: number;
+  repeatAlarm: boolean;
   notificationsEnabled: boolean;
   hapticsEnabled: boolean;
 }
@@ -62,6 +63,7 @@ export const DEFAULT_SETTINGS: Readonly<PomodoroSettings> = {
   autoAdvance: false,
   soundEnabled: true,
   soundVolume: 85,
+  repeatAlarm: false,
   notificationsEnabled: true,
   hapticsEnabled: true,
 };
@@ -140,6 +142,8 @@ export function sanitizeSettings(raw: Partial<PomodoroSettings> | null | undefin
       100,
       DEFAULT_SETTINGS.soundVolume,
     ),
+    repeatAlarm:
+      typeof raw?.repeatAlarm === 'boolean' ? raw.repeatAlarm : DEFAULT_SETTINGS.repeatAlarm,
     notificationsEnabled:
       typeof raw?.notificationsEnabled === 'boolean'
         ? raw.notificationsEnabled

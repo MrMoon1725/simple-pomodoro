@@ -2,6 +2,7 @@ import type { PhaseType } from './pomodoro';
 
 let audioCtx: AudioContext | null = null;
 let inputBus: GainNode | null = null;
+let alarmBus: GainNode | null = null;
 let masterGain: GainNode | null = null;
 let currentVolumePercent = 85;
 let cachedNoiseBuffer: AudioBuffer | null = null;
@@ -68,6 +69,10 @@ function ensureAudio(): AudioContext | null {
 
     inputBus = audioCtx.createGain();
     inputBus.gain.value = 1.0;
+
+    alarmBus = audioCtx.createGain();
+    alarmBus.gain.value = 1.0;
+    alarmBus.connect(inputBus);
 
     const dryGain = audioCtx.createGain();
     dryGain.gain.value = 0.85;
@@ -403,9 +408,13 @@ function playWarmPad(
 // Alarma relajante #4: Horizonte — olas en espejo sobre pad cálido D3 + A3 (~3.6s)
 export function playAlarmHorizonte(): void {
   const ready = getReadyAudio();
-  if (!ready) return;
-  const { ctx, bus } = ready;
-  const t = ctx.currentTime + 0.015;
+  if (!ready || !alarmBus) return;
+  const { ctx } = ready;
+  const bus = alarmBus;
+  const now = ctx.currentTime;
+  bus.gain.cancelScheduledValues(now);
+  bus.gain.setValueAtTime(1.0, now);
+  const t = now + 0.015;
 
   playWarmPad(ctx, bus, t, [146.83, 220.0], 3.5, 0.22, 740);
 
@@ -424,6 +433,13 @@ export function playAlarmHorizonte(): void {
     { f: 293.66, dt: 2.48, g: 0.16, p: -0.22 },
   ];
   wave2.forEach((n) => playRhodesNote(ctx, bus, t + n.dt, n.f, 1.25, n.g, n.p, true));
+}
+
+export function stopAlarmAudio(): void {
+  if (!alarmBus || !audioCtx) return;
+  const now = audioCtx.currentTime;
+  alarmBus.gain.cancelScheduledValues(now);
+  alarmBus.gain.setTargetAtTime(0.0001, now, 0.05);
 }
 
 export function playPhaseComplete(_completedPhase: PhaseType, _nextPhase?: PhaseType): void {

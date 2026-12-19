@@ -11,6 +11,7 @@ import {
   playResetSound,
   playStartSound,
   setSoundVolume,
+  stopAlarmAudio,
   unlockAudio,
 } from './audio';
 import { FluidOrbController } from './fluidOrb';
@@ -76,6 +77,7 @@ const orbStage = getEl<HTMLElement>('orb-stage');
 const orbTrack = getEl<SVGPathElement>('orb-track');
 const orbActive = getEl<SVGPathElement>('orb-active');
 const timerDisplay = getEl<HTMLElement>('timer-display');
+const btnStopAlarm = getEl<HTMLButtonElement>('btn-stop-alarm');
 
 const btnReset = getEl<HTMLButtonElement>('btn-reset');
 const btnDownload = getEl<HTMLButtonElement>('btn-download');
@@ -133,12 +135,19 @@ const toggleSound = getEl<HTMLButtonElement>('toggle-sound');
 const volumeRow = getEl<HTMLElement>('volume-row');
 const inputVolume = getEl<HTMLInputElement>('input-volume');
 const volumeValue = getEl<HTMLElement>('volume-value');
+const toggleRepeatAlarm = getEl<HTMLButtonElement>('toggle-repeat-alarm');
 const toggleNotifications = getEl<HTMLButtonElement>('toggle-notifications');
 const toggleHaptics = getEl<HTMLButtonElement>('toggle-haptics');
 
 const engine = new PomodoroEngine(loadSettings());
 const fluidOrb = new FluidOrbController(orbStage, orbTrack, orbActive);
 
+const MAX_ALARM_REPEATS = 15;
+const ALARM_REPEAT_INTERVAL_MS = 4000;
+
+let isAlarmRinging = false;
+let alarmRepeatCount = 0;
+let alarmRepeatTimer: number | null = null;
 let historyEntries: HistoryEntry[] = loadHistory();
 let historyFilter: 'all' | 'focus' | 'breaks' = 'all';
 let clearConfirmTimer: number | null = null;
@@ -285,6 +294,7 @@ function renderSettingsControls(settings: PomodoroSettings): void {
   toggleNotifications.setAttribute('aria-checked', String(settings.notificationsEnabled));
   toggleHaptics.setAttribute('aria-checked', String(settings.hapticsEnabled));
   renderSoundState(settings.soundEnabled);
+  toggleRepeatAlarm.setAttribute('aria-checked', String(settings.repeatAlarm));
   inputVolume.value = String(settings.soundVolume);
   volumeValue.textContent = `${settings.soundVolume}%`;
   inputVolume.style.setProperty('--volume-pct', `${settings.soundVolume}%`);
@@ -437,6 +447,55 @@ function closeHistory(): void {
   }
 }
 
+function renderAlarmButtonState(): void {
+  setHidden(timerDisplay, isAlarmRinging);
+  setHidden(btnStopAlarm, !isAlarmRinging);
+  orbStage.classList.toggle('is-alarm-ringing', isAlarmRinging);
+}
+
+function stopRepeatingAlarm(): void {
+  if (alarmRepeatTimer !== null) {
+    window.clearTimeout(alarmRepeatTimer);
+    alarmRepeatTimer = null;
+  }
+  const wasRinging = isAlarmRinging;
+  isAlarmRinging = false;
+  alarmRepeatCount = 0;
+  if (wasRinging) {
+    stopAlarmAudio();
+  }
+  renderAlarmButtonState();
+}
+
+function startRepeatingAlarm(completedPhase: PhaseType, nextPhase: PhaseType): void {
+  if (alarmRepeatTimer !== null) {
+    window.clearTimeout(alarmRepeatTimer);
+    alarmRepeatTimer = null;
+  }
+  isAlarmRinging = true;
+  alarmRepeatCount = 1;
+  renderAlarmButtonState();
+  playPhaseComplete(completedPhase, nextPhase);
+
+  const scheduleNext = (): void => {
+    alarmRepeatTimer = window.setTimeout(() => {
+      if (!isAlarmRinging || !engine.getSettings().soundEnabled) {
+        stopRepeatingAlarm();
+        return;
+      }
+      if (alarmRepeatCount >= MAX_ALARM_REPEATS) {
+        stopRepeatingAlarm();
+        return;
+      }
+      alarmRepeatCount += 1;
+      playPhaseComplete(completedPhase, nextPhase);
+      scheduleNext();
+    }, ALARM_REPEAT_INTERVAL_MS);
+  };
+
+  scheduleNext();
+}
+
 function syncFrame(): void {
   const beforeSnap = engine.getSnapshot();
   const result = engine.tick(Date.now());
@@ -456,7 +515,11 @@ function syncFrame(): void {
       renderHistoryDialog();
     }
     if (settings.soundEnabled) {
-      playPhaseComplete(result.completedPhase, result.newStep.type);
+      if (settings.repeatAlarm) {
+        startRepeatingAlarm(result.completedPhase, result.newStep.type);
+      } else {
+        playPhaseComplete(result.completedPhase, result.newStep.type);
+      }
     }
     hapticPhaseComplete(settings.hapticsEnabled);
     notifyPhaseComplete({
@@ -479,6 +542,7 @@ fluidOrb.setFrameCallback(() => {
 });
 
 function handleToggle(): void {
+  stopRepeatingAlarm();
   unlockAudio();
   const settings = engine.getSettings();
   const wasRunning = engine.getSnapshot().isRunning;
@@ -514,6 +578,7 @@ function handleToggle(): void {
 }
 
 function handleNextPhase(): void {
+  stopRepeatingAlarm();
   unlockAudio();
   const settings = engine.getSettings();
   const beforeSnap = engine.getSnapshot();
@@ -555,6 +620,7 @@ function handleNextPhase(): void {
 }
 
 function handleReset(): void {
+  stopRepeatingAlarm();
   unlockAudio();
   const settings = engine.getSettings();
   const beforeSnap = engine.getSnapshot();
@@ -588,7 +654,11 @@ function handleToggleSound(): void {
   unlockAudio();
   hapticTap(engine.getSettings().hapticsEnabled);
   const current = engine.getSettings();
-  applySettings({ soundEnabled: !current.soundEnabled });
+  const nextEnabled = !current.soundEnabled;
+  if (!nextEnabled) {
+    stopRepeatingAlarm();
+  }
+  applySettings({ soundEnabled: nextEnabled });
 }
 
 function openSettings(): void {
@@ -616,6 +686,10 @@ function readDurationInput(
 }
 
 btnToggle.addEventListener('click', handleToggle);
+btnStopAlarm.addEventListener('click', () => {
+  hapticTap(engine.getSettings().hapticsEnabled);
+  stopRepeatingAlarm();
+});
 btnNext.addEventListener('click', handleNextPhase);
 btnReset.addEventListener('click', handleReset);
 btnSound.addEventListener('click', handleToggleSound);
@@ -679,6 +753,7 @@ for (const btn of segmentButtons) {
   btn.addEventListener('click', () => {
     const block = Number(btn.dataset.block) as 1 | 2 | 3 | 4;
     if (block < 1 || block > 4) return;
+    stopRepeatingAlarm();
     unlockAudio();
     const settings = engine.getSettings();
     hapticPhaseSwitch(settings.hapticsEnabled);
@@ -776,12 +851,19 @@ toggleAutoAdvance.addEventListener('click', () => {
 toggleSound.addEventListener('click', () => {
   unlockAudio();
   hapticTap(engine.getSettings().hapticsEnabled);
-  applySettings({ soundEnabled: !engine.getSettings().soundEnabled });
+  const nextEnabled = !engine.getSettings().soundEnabled;
+  if (!nextEnabled) {
+    stopRepeatingAlarm();
+  }
+  applySettings({ soundEnabled: nextEnabled });
 });
 
 inputVolume.addEventListener('input', () => {
   const val = clampDuration(inputVolume.value, 0, 100, 85);
   setSoundVolume(val);
+  if (val === 0) {
+    stopRepeatingAlarm();
+  }
   applySettings({
     soundVolume: val,
     ...(val > 0 && !engine.getSettings().soundEnabled ? { soundEnabled: true } : {}),
@@ -793,6 +875,15 @@ inputVolume.addEventListener('change', () => {
   if (val > 0 && engine.getSettings().soundEnabled) {
     unlockAudio();
     playStartSound();
+  }
+});
+
+toggleRepeatAlarm.addEventListener('click', () => {
+  hapticTap(engine.getSettings().hapticsEnabled);
+  const nextVal = !engine.getSettings().repeatAlarm;
+  applySettings({ repeatAlarm: nextVal });
+  if (!nextVal && isAlarmRinging) {
+    stopRepeatingAlarm();
   }
 });
 
@@ -842,6 +933,12 @@ document.addEventListener('keydown', (event) => {
     target?.isContentEditable === true;
 
   if (isTypingField) {
+    return;
+  }
+
+  if (isAlarmRinging && (event.code === 'Escape' || event.code === 'Space')) {
+    event.preventDefault();
+    stopRepeatingAlarm();
     return;
   }
 
