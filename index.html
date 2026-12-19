@@ -45,28 +45,6 @@
           </button>
 
           <button
-            id="btn-reset"
-            class="icon-btn"
-            type="button"
-            aria-label="Reiniciar fase (R)"
-            title="Reiniciar fase (R)"
-          >
-            <svg
-              class="icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-              <path d="M3 3v5h5" />
-            </svg>
-          </button>
-
-          <button
             id="btn-sound"
             class="icon-btn"
             type="button"
@@ -200,6 +178,29 @@
         </div>
 
         <div class="controls">
+          <button
+            id="btn-reset"
+            class="btn-pill btn-secondary btn-aux"
+            type="button"
+            aria-label="Reiniciar fase (R)"
+            title="Reiniciar fase (R)"
+          >
+            <svg
+              class="btn-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+              <path d="M3 3v5h5" />
+            </svg>
+            <span class="btn-aux-label">Reiniciar</span>
+          </button>
+
           <div id="toggle-ripple-wrap" class="toggle-ripple-wrap">
             <span class="btn-wave-ring btn-wave-1" aria-hidden="true"></span>
             <span class="btn-wave-ring btn-wave-2" aria-hidden="true"></span>
@@ -234,8 +235,10 @@
 
           <button
             id="btn-next"
-            class="btn-pill btn-secondary"
+            class="btn-pill btn-secondary btn-aux"
             type="button"
+            aria-label="Siguiente fase (N)"
+            title="Siguiente fase (N)"
           >
             <svg
               class="btn-icon"
@@ -245,7 +248,7 @@
             >
               <path d="M5.5 5.5a1 1 0 0 1 1.55-.83l8.5 5.67v-4.84a1 1 0 1 1 2 0v13a1 1 0 1 1-2 0v-4.84l-8.5 5.67a1 1 0 0 1-1.55-.83V5.5z" />
             </svg>
-            <span>Siguiente fase</span>
+            <span class="btn-aux-label">Siguiente fase</span>
           </button>
         </div>
 

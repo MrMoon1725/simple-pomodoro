@@ -389,10 +389,10 @@ html.is-electron .icon-btn {
 /* Controles principales con ondas táctiles de gota */
 .controls {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: center;
-  gap: 14px;
+  gap: 12px;
   width: 100%;
   margin-top: 4px;
 }
@@ -551,10 +551,15 @@ html.is-electron .icon-btn {
 }
 
 .btn-secondary {
-  min-width: 184px;
+  min-width: auto;
+  padding: 0 22px;
   border: 1px solid var(--border-control);
   background-color: var(--surface-muted);
   color: var(--text-primary);
+}
+
+.btn-aux {
+  flex-shrink: 0;
 }
 
 .btn-secondary:hover {
@@ -1088,17 +1093,32 @@ html.is-electron .icon-btn {
   }
 
   .controls {
-    flex-direction: column;
-    max-width: 280px;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    gap: 14px;
+    max-width: none;
   }
 
-  .toggle-ripple-wrap,
-  .btn-pill {
-    width: 100%;
+  .toggle-ripple-wrap {
+    width: auto;
   }
 
-  .btn-pill {
+  .btn-primary {
     height: 54px;
+    min-width: 164px;
+    padding: 0 28px;
+    width: auto;
+  }
+
+  .btn-aux {
+    width: 54px;
+    height: 54px;
+    padding: 0;
+    flex-shrink: 0;
+  }
+
+  .btn-aux-label {
+    display: none;
   }
 
   .shortcuts-group {
