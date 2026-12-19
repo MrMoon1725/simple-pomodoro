@@ -1,5 +1,6 @@
 export type PhaseType = 'focus' | 'shortBreak' | 'longBreak';
 export type SegmentState = 'completed' | 'active' | 'pending';
+export type AodTimeoutSeconds = 15 | 30 | 60;
 
 export interface CycleStep {
   readonly index: number;
@@ -21,6 +22,8 @@ export interface PomodoroSettings {
   notificationsEnabled: boolean;
   hapticsEnabled: boolean;
   alarmHapticsEnabled: boolean;
+  aodEnabled: boolean;
+  aodTimeoutSeconds: AodTimeoutSeconds;
 }
 
 export interface PresetConfig {
@@ -74,6 +77,8 @@ export const DEFAULT_SETTINGS: Readonly<PomodoroSettings> = {
   notificationsEnabled: true,
   hapticsEnabled: true,
   alarmHapticsEnabled: true,
+  aodEnabled: true,
+  aodTimeoutSeconds: 15,
 };
 
 export const PRESETS: readonly PresetConfig[] = [
@@ -195,6 +200,14 @@ export function sanitizeSettings(raw: Partial<PomodoroSettings> | null | undefin
       typeof raw?.alarmHapticsEnabled === 'boolean'
         ? raw.alarmHapticsEnabled
         : DEFAULT_SETTINGS.alarmHapticsEnabled,
+    aodEnabled:
+      typeof raw?.aodEnabled === 'boolean' ? raw.aodEnabled : DEFAULT_SETTINGS.aodEnabled,
+    aodTimeoutSeconds:
+      raw?.aodTimeoutSeconds === 15 ||
+      raw?.aodTimeoutSeconds === 30 ||
+      raw?.aodTimeoutSeconds === 60
+        ? raw.aodTimeoutSeconds
+        : DEFAULT_SETTINGS.aodTimeoutSeconds,
   };
 }
 

@@ -103,6 +103,11 @@ interface WaterHapticsCapacitorPlugin {
   phaseComplete: () => Promise<void>;
   alarmWaterDrops: (options: { completionKey: string }) => Promise<void>;
   setSystemPhaseColors: (colors: PhaseThemeColors) => Promise<void>;
+  setAodMode: (options: {
+    active: boolean;
+    keepScreenOn: boolean;
+    backgroundColor: string;
+  }) => Promise<void>;
 }
 
 interface DiagnosticsCapacitorPlugin {
@@ -430,4 +435,49 @@ export async function exportDiagnosticFile(
   document.body.removeChild(link);
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   return { exported: true, method: 'web-download' };
+}
+
+let webWakeLockSentinel: WakeLockSentinel | null = null;
+
+export function setNativeAodMode(options: {
+  active: boolean;
+  keepScreenOn: boolean;
+  phase: PhaseType;
+}): void {
+  const theme = PHASE_THEMES[options.phase];
+  const meta = document.getElementById('theme-color-meta');
+  if (meta) {
+    meta.setAttribute('content', options.active ? '#000000' : theme.backgroundColor);
+  }
+
+  if (isCapacitorNative()) {
+    void WaterHaptics.setAodMode({
+      active: options.active,
+      keepScreenOn: options.keepScreenOn,
+      backgroundColor: theme.backgroundColor,
+    }).catch(() => undefined);
+    return;
+  }
+
+  if (typeof navigator !== 'undefined' && 'wakeLock' in navigator) {
+    if (options.active && options.keepScreenOn) {
+      if (!webWakeLockSentinel || webWakeLockSentinel.released) {
+        void navigator.wakeLock
+          .request('screen')
+          .then((sentinel) => {
+            webWakeLockSentinel = sentinel;
+            sentinel.addEventListener('release', () => {
+              if (webWakeLockSentinel === sentinel) {
+                webWakeLockSentinel = null;
+              }
+            });
+          })
+          .catch(() => undefined);
+      }
+    } else if (webWakeLockSentinel) {
+      const current = webWakeLockSentinel;
+      webWakeLockSentinel = null;
+      void current.release().catch(() => undefined);
+    }
+  }
 }

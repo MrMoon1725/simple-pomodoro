@@ -11,7 +11,9 @@ import android.os.Vibrator;
 import android.os.VibratorManager;
 import android.os.vibrator.VibratorEnvelopeEffectInfo;
 import android.view.Window;
+import android.view.WindowManager;
 import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -598,6 +600,61 @@ public class WaterHapticsPlugin extends Plugin {
                             .build();
                     activity.setTaskDescription(taskDescription);
                 }
+            } catch (Exception ignored) {
+                // Ignorar si la ventana no está disponible durante transición
+            }
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void setAodMode(PluginCall call) {
+        final boolean active = Boolean.TRUE.equals(call.getBoolean("active", false));
+        final boolean keepScreenOn = Boolean.TRUE.equals(call.getBoolean("keepScreenOn", false));
+        String bgHex = call.getString("backgroundColor", "#06140E");
+        int parsedBg;
+        try {
+            parsedBg = Color.parseColor(bgHex);
+        } catch (IllegalArgumentException e) {
+            parsedBg = Color.parseColor("#06140E");
+        }
+        final int bgColor = parsedBg;
+
+        Activity activity = getActivity();
+        if (activity == null) {
+            call.resolve();
+            return;
+        }
+
+        activity.runOnUiThread(() -> {
+            try {
+                Window window = activity.getWindow();
+                if (active && keepScreenOn) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                }
+
+                WindowManager.LayoutParams lp = window.getAttributes();
+                lp.screenBrightness = active
+                    ? 0.08f
+                    : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+                window.setAttributes(lp);
+
+                window.getDecorView().setBackgroundColor(active ? Color.BLACK : bgColor);
+
+                WindowInsetsControllerCompat controller =
+                    WindowCompat.getInsetsController(window, window.getDecorView());
+                controller.setSystemBarsBehavior(
+                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                );
+                if (active) {
+                    controller.hide(WindowInsetsCompat.Type.systemBars());
+                } else {
+                    controller.show(WindowInsetsCompat.Type.systemBars());
+                }
+                controller.setAppearanceLightStatusBars(false);
+                controller.setAppearanceLightNavigationBars(false);
             } catch (Exception ignored) {
                 // Ignorar si la ventana no está disponible durante transición
             }

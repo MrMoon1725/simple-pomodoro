@@ -387,6 +387,29 @@
       </main>
     </div>
 
+    <div
+      id="aod-overlay"
+      class="aod-overlay"
+      role="button"
+      tabindex="-1"
+      aria-label="Modo Always-On activo. Toca para volver"
+      aria-hidden="true"
+      hidden
+    >
+      <div id="aod-content" class="aod-content">
+        <div class="aod-phase">
+          <span class="aod-phase-dot" aria-hidden="true"></span>
+          <span id="aod-phase-label" class="aod-phase-label">ENFOQUE 1/4</span>
+        </div>
+        <time id="aod-timer" class="aod-timer" aria-live="off">25:00</time>
+        <div class="aod-progress-track" aria-hidden="true">
+          <div id="aod-progress-fill" class="aod-progress-fill"></div>
+        </div>
+        <span id="aod-status-pill" class="aod-status-pill" hidden>En pausa</span>
+      </div>
+      <p class="aod-hint">En reposo · Toca para volver</p>
+    </div>
+
     <dialog
       id="settings-dialog"
       class="settings-dialog"
@@ -816,6 +839,65 @@
             data-settings-panel="system"
             hidden
           >
+            <section class="settings-card aod-settings-card" aria-label="Pantalla Always-On (OLED)">
+              <p class="group-label">Pantalla Always-On (OLED)</p>
+
+              <div class="toggle-row">
+                <div class="toggle-text-col">
+                  <span id="label-aod" class="toggle-label">Always-On automático</span>
+                  <span class="toggle-hint">Atenúa a negro puro OLED tras inactividad</span>
+                </div>
+                <button
+                  id="toggle-aod"
+                  class="switch"
+                  type="button"
+                  role="switch"
+                  aria-checked="true"
+                  aria-labelledby="label-aod"
+                >
+                  <span class="switch-thumb" aria-hidden="true"></span>
+                </button>
+              </div>
+
+              <div id="aod-timeout-row" class="aod-timeout-row">
+                <span class="aod-timeout-label">Activar tras</span>
+                <div class="aod-timeout-pills" role="group" aria-label="Tiempo de espera para Always-On">
+                  <button
+                    type="button"
+                    class="aod-timeout-pill is-active"
+                    data-aod-timeout="15"
+                    aria-pressed="true"
+                  >
+                    15 s
+                  </button>
+                  <button
+                    type="button"
+                    class="aod-timeout-pill"
+                    data-aod-timeout="30"
+                    aria-pressed="false"
+                  >
+                    30 s
+                  </button>
+                  <button
+                    type="button"
+                    class="aod-timeout-pill"
+                    data-aod-timeout="60"
+                    aria-pressed="false"
+                  >
+                    60 s
+                  </button>
+                </div>
+              </div>
+
+              <button
+                id="btn-preview-aod"
+                class="btn-pill btn-secondary aod-preview-btn"
+                type="button"
+              >
+                Probar ahora
+              </button>
+            </section>
+
             <section class="settings-card diagnostics-group" aria-label="Diagnóstico y logs">
               <p class="group-label">Diagnóstico</p>
               <p class="diagnostics-hint">
@@ -902,7 +984,7 @@
               <p class="group-label">Acerca de</p>
               <div class="about-row">
                 <span>Simple Pomodoro</span>
-                <span class="about-version">v2.4.0</span>
+                <span class="about-version">v2.5.0</span>
               </div>
             </section>
           </div>

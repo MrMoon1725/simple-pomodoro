@@ -33,6 +33,7 @@ import {
   formatTime,
   loadSettings,
   saveSettings,
+  type AodTimeoutSeconds,
   type PhaseType,
   type PomodoroSettings,
   type PomodoroSnapshot,
@@ -62,6 +63,7 @@ import {
   notifyPhaseComplete,
   playNativeAlarm,
   setNativeAlarmVolume,
+  setNativeAodMode,
   stopNativeAlarm,
   subscribeTimerRemoteActions,
   syncTimerNotification,
@@ -69,7 +71,7 @@ import {
   type TimerNotificationPayload,
 } from './platform';
 
-const APP_VERSION = '2.4.0';
+const APP_VERSION = '2.5.0';
 initLogger(APP_VERSION, getPlatformName());
 
 function getEl<T extends HTMLElement | SVGElement>(id: string): T {
@@ -161,6 +163,18 @@ const inputAlarmRepeats = getEl<HTMLInputElement>('input-alarm-repeats');
 const toggleNotifications = getEl<HTMLButtonElement>('toggle-notifications');
 const toggleHaptics = getEl<HTMLButtonElement>('toggle-haptics');
 const toggleAlarmHaptics = getEl<HTMLButtonElement>('toggle-alarm-haptics');
+const aodOverlay = getEl<HTMLElement>('aod-overlay');
+const aodContent = getEl<HTMLElement>('aod-content');
+const aodPhaseLabel = getEl<HTMLElement>('aod-phase-label');
+const aodTimer = getEl<HTMLElement>('aod-timer');
+const aodProgressFill = getEl<HTMLElement>('aod-progress-fill');
+const aodStatusPill = getEl<HTMLElement>('aod-status-pill');
+const toggleAod = getEl<HTMLButtonElement>('toggle-aod');
+const aodTimeoutRow = getEl<HTMLElement>('aod-timeout-row');
+const aodTimeoutButtons = Array.from(
+  document.querySelectorAll<HTMLButtonElement>('.aod-timeout-pill'),
+);
+const btnPreviewAod = getEl<HTMLButtonElement>('btn-preview-aod');
 const btnExportLogs = getEl<HTMLButtonElement>('btn-export-logs');
 const btnCopyLogs = getEl<HTMLButtonElement>('btn-copy-logs');
 const diagnosticsStatus = getEl<HTMLElement>('diagnostics-status');
@@ -169,6 +183,18 @@ const engine = new PomodoroEngine(loadSettings());
 const fluidOrb = new FluidOrbController(orbStage, orbTrack, orbActive);
 
 const ALARM_REPEAT_INTERVAL_MS = 4000;
+const AOD_SHIFT_INTERVAL_MS = 60_000;
+const AOD_SHIFT_OFFSETS: readonly [number, number][] = [
+  [0, 0],
+  [6, -10],
+  [-7, -14],
+  [9, 4],
+  [-6, 12],
+  [8, 15],
+  [-10, 2],
+  [4, -16],
+  [-4, 16],
+];
 
 let isAlarmRinging = false;
 let alarmRepeatCount = 0;
@@ -176,6 +202,13 @@ let alarmRepeatTimer: number | null = null;
 let alarmEnterTimer: number | null = null;
 let alarmDismissTimer: number | null = null;
 let alarmRevealTimer: number | null = null;
+let isAodActive = false;
+let aodIdleTimer: number | null = null;
+let aodShiftTimer: number | null = null;
+let aodPreviewTimer: number | null = null;
+let aodShiftStep = 0;
+let lastAodRenderedKey = '';
+let lastNativeAodStateKey = '';
 let renderedSessionCount = 0;
 let historyRippleTimer: number | null = null;
 let historyOpenTimer: number | null = null;
@@ -189,11 +222,159 @@ let historyEntries: HistoryEntry[] = loadHistory();
 let historyFilter: 'all' | 'focus' | 'breaks' = 'all';
 let clearConfirmTimer: number | null = null;
 let backgroundInterval: number | null = null;
+let backgroundIntervalMs: number | null = null;
 let lastRenderedTitle = '';
 let lastAppliedPhase: PhaseType | null = null;
 let lastElectronSyncKey = '';
 let lastNativeSyncKey = '';
 let hasRequestedNotificationPermission = false;
+
+function clearAodIdleTimer(): void {
+  if (aodIdleTimer !== null) {
+    window.clearTimeout(aodIdleTimer);
+    aodIdleTimer = null;
+  }
+}
+
+function clearAodShiftTimer(): void {
+  if (aodShiftTimer !== null) {
+    window.clearInterval(aodShiftTimer);
+    aodShiftTimer = null;
+  }
+}
+
+function clearAodPreviewTimer(): void {
+  if (aodPreviewTimer !== null) {
+    window.clearTimeout(aodPreviewTimer);
+    aodPreviewTimer = null;
+  }
+}
+
+function applyAodShiftOffset(step: number): void {
+  const [dx, dy] = AOD_SHIFT_OFFSETS[step % AOD_SHIFT_OFFSETS.length];
+  aodContent.style.setProperty('--aod-shift-x', `${dx}px`);
+  aodContent.style.setProperty('--aod-shift-y', `${dy}px`);
+}
+
+function updateAodView(snap: PomodoroSnapshot, formatted: string): void {
+  const key = `${snap.step.label}|${formatted}|${snap.isRunning}`;
+  if (key === lastAodRenderedKey) {
+    return;
+  }
+  lastAodRenderedKey = key;
+  aodPhaseLabel.textContent = snap.step.label;
+  aodTimer.textContent = formatted;
+  const pct = Math.max(0, Math.min(100, Math.round(snap.progress * 1000) / 10));
+  aodProgressFill.style.width = `${pct}%`;
+  setHidden(aodStatusPill, snap.isRunning);
+}
+
+function syncNativeAodState(snap: PomodoroSnapshot): void {
+  const keepScreenOn = isAodActive && snap.isRunning;
+  const key = `${isAodActive}|${keepScreenOn}|${snap.step.type}`;
+  if (key === lastNativeAodStateKey) {
+    return;
+  }
+  lastNativeAodStateKey = key;
+  setNativeAodMode({
+    active: isAodActive,
+    keepScreenOn,
+    phase: snap.step.type,
+  });
+}
+
+function scheduleAodIdleCheck(): void {
+  clearAodIdleTimer();
+  if (isAodActive) {
+    return;
+  }
+  const settings = engine.getSettings();
+  if (
+    !settings.aodEnabled ||
+    isAlarmRinging ||
+    document.visibilityState !== 'visible' ||
+    settingsDialog.open ||
+    historyDialog.open ||
+    downloadDialog.open
+  ) {
+    return;
+  }
+  aodIdleTimer = window.setTimeout(() => {
+    aodIdleTimer = null;
+    enterAodMode(false);
+  }, settings.aodTimeoutSeconds * 1000);
+}
+
+function enterAodMode(manual = false): void {
+  if (isAodActive) {
+    return;
+  }
+  const settings = engine.getSettings();
+  if (isAlarmRinging || document.visibilityState !== 'visible') {
+    return;
+  }
+  if (!manual) {
+    if (
+      !settings.aodEnabled ||
+      settingsDialog.open ||
+      historyDialog.open ||
+      downloadDialog.open
+    ) {
+      return;
+    }
+  }
+
+  clearAodIdleTimer();
+  clearAodPreviewTimer();
+  isAodActive = true;
+  lastAodRenderedKey = '';
+  aodShiftStep = 0;
+  applyAodShiftOffset(0);
+
+  root.classList.add('is-aod-active');
+  aodOverlay.setAttribute('aria-hidden', 'false');
+  setHidden(aodOverlay, false);
+  fluidOrb.setSuspended(true);
+
+  const snap = engine.getSnapshot();
+  const formatted = formatTime(snap.remainingMs);
+  updateAodView(snap, formatted);
+  updateBackgroundInterval(snap.isRunning);
+  syncNativeAodState(snap);
+
+  clearAodShiftTimer();
+  aodShiftTimer = window.setInterval(() => {
+    aodShiftStep = (aodShiftStep + 1) % AOD_SHIFT_OFFSETS.length;
+    applyAodShiftOffset(aodShiftStep);
+  }, AOD_SHIFT_INTERVAL_MS);
+
+  logEvent('aod', manual ? 'Always-On activado manualmente' : 'Always-On activado por inactividad');
+}
+
+function exitAodMode(): void {
+  if (!isAodActive) {
+    return;
+  }
+  isAodActive = false;
+  clearAodShiftTimer();
+  lastAodRenderedKey = '';
+
+  root.classList.remove('is-aod-active');
+  aodOverlay.setAttribute('aria-hidden', 'true');
+  setHidden(aodOverlay, true);
+  applyAodShiftOffset(0);
+
+  const snap = engine.getSnapshot();
+  lastAppliedPhase = snap.step.type;
+  applyPhaseTheme(snap.step.type);
+  syncNativeAodState(snap);
+
+  fluidOrb.setSuspended(false);
+  updateBackgroundInterval(snap.isRunning);
+  render();
+  scheduleAodIdleCheck();
+  logEvent('aod', 'Always-On desactivado');
+}
 
 function restartButtonWave(mode: 'pulse-start' | 'pulse-pause'): void {
   toggleRippleWrap.classList.remove('pulse-start', 'pulse-pause');
@@ -260,13 +441,23 @@ function syncNotification(snap: PomodoroSnapshot, formatted: string, force = fal
 }
 
 function updateBackgroundInterval(isRunning: boolean): void {
-  if (isRunning && backgroundInterval === null) {
-    backgroundInterval = window.setInterval(() => {
-      syncFrame();
-    }, 250);
-  } else if (!isRunning && backgroundInterval !== null) {
+  const desiredMs = isAodActive ? 1000 : 250;
+  if (isRunning) {
+    if (backgroundInterval !== null && backgroundIntervalMs !== desiredMs) {
+      window.clearInterval(backgroundInterval);
+      backgroundInterval = null;
+      backgroundIntervalMs = null;
+    }
+    if (backgroundInterval === null) {
+      backgroundIntervalMs = desiredMs;
+      backgroundInterval = window.setInterval(() => {
+        syncFrame();
+      }, desiredMs);
+    }
+  } else if (backgroundInterval !== null) {
     window.clearInterval(backgroundInterval);
     backgroundInterval = null;
+    backgroundIntervalMs = null;
   }
 }
 
@@ -317,7 +508,7 @@ function render(): void {
   phasePill.textContent = snap.step.label;
   timerDisplay.textContent = formatted;
 
-  if (snap.step.type !== lastAppliedPhase) {
+  if (!isAodActive && snap.step.type !== lastAppliedPhase) {
     lastAppliedPhase = snap.step.type;
     applyPhaseTheme(snap.step.type);
   }
@@ -346,6 +537,11 @@ function render(): void {
 
   fluidOrb.setState(snap.progress, snap.isRunning);
   updateBackgroundInterval(snap.isRunning);
+
+  if (isAodActive) {
+    updateAodView(snap, formatted);
+    syncNativeAodState(snap);
+  }
 
   const nextTitle = `${formatted} · ${snap.step.label} — Simple Pomodoro`;
   if (nextTitle !== lastRenderedTitle) {
@@ -378,6 +574,14 @@ function renderSettingsControls(settings: PomodoroSettings): void {
   toggleNotifications.setAttribute('aria-checked', String(settings.notificationsEnabled));
   toggleHaptics.setAttribute('aria-checked', String(settings.hapticsEnabled));
   toggleAlarmHaptics.setAttribute('aria-checked', String(settings.alarmHapticsEnabled));
+  toggleAod.setAttribute('aria-checked', String(settings.aodEnabled));
+  aodTimeoutRow.classList.toggle('is-muted', !settings.aodEnabled);
+  for (const btn of aodTimeoutButtons) {
+    const val = Number(btn.dataset.aodTimeout);
+    const active = val === settings.aodTimeoutSeconds;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  }
   renderSoundState(settings.soundEnabled);
   toggleRepeatAlarm.setAttribute('aria-checked', String(settings.repeatAlarm));
   inputAlarmRepeats.value = String(settings.alarmRepeatCount);
@@ -539,6 +743,7 @@ function triggerHistoryRipple(mode: 'is-rippling' | 'is-returning'): void {
 }
 
 function openHistory(): void {
+  clearAodIdleTimer();
   if (historyCloseTimer !== null) {
     window.clearTimeout(historyCloseTimer);
     historyCloseTimer = null;
@@ -581,6 +786,7 @@ function closeHistory(): void {
     if (historyDialog.open) {
       historyDialog.close();
     }
+    scheduleAodIdleCheck();
   }, 190);
 }
 
@@ -718,6 +924,9 @@ function syncFrame(): void {
   const result = engine.tick(Date.now());
   if (result.completed && result.completedPhase) {
     const settings = engine.getSettings();
+    if (isAodActive && (settings.repeatAlarm || !settings.autoAdvance)) {
+      exitAodMode();
+    }
     const completionKey = String(result.completedEndTimestamp ?? Date.now());
     const plannedSec = Math.round(engine.getDurationMs(result.completedPhase) / 1000);
     logEvent('timer', `Fase completada: ${result.completedLabel ?? result.completedPhase} → ${result.newStep.label}`);
@@ -985,6 +1194,7 @@ for (const btn of settingsTabButtons) {
 }
 
 function openSettings(): void {
+  clearAodIdleTimer();
   if (settingsCloseTimer !== null) {
     window.clearTimeout(settingsCloseTimer);
     settingsCloseTimer = null;
@@ -1026,6 +1236,7 @@ function closeSettings(): void {
     if (settingsDialog.open) {
       settingsDialog.close();
     }
+    scheduleAodIdleCheck();
   }, 190);
 }
 
@@ -1106,6 +1317,7 @@ btnPin.addEventListener('click', async () => {
 });
 
 btnDownload.addEventListener('click', () => {
+  clearAodIdleTimer();
   hapticTap(engine.getSettings().hapticsEnabled);
   if (!downloadDialog.open) {
     downloadDialog.showModal();
@@ -1116,11 +1328,13 @@ btnCloseDownload.addEventListener('click', () => {
   if (downloadDialog.open) {
     downloadDialog.close();
   }
+  scheduleAodIdleCheck();
 });
 
 downloadDialog.addEventListener('click', (event) => {
   if (event.target === downloadDialog) {
     downloadDialog.close();
+    scheduleAodIdleCheck();
   }
 });
 
@@ -1287,6 +1501,63 @@ toggleAlarmHaptics.addEventListener('click', () => {
   }
 });
 
+toggleAod.addEventListener('click', () => {
+  hapticTap(engine.getSettings().hapticsEnabled);
+  const nextEnabled = !engine.getSettings().aodEnabled;
+  applySettings({ aodEnabled: nextEnabled });
+  if (!nextEnabled && isAodActive) {
+    exitAodMode();
+  } else {
+    scheduleAodIdleCheck();
+  }
+});
+
+for (const btn of aodTimeoutButtons) {
+  btn.addEventListener('click', () => {
+    const raw = Number(btn.dataset.aodTimeout);
+    if (raw !== 15 && raw !== 30 && raw !== 60) {
+      return;
+    }
+    hapticTap(engine.getSettings().hapticsEnabled);
+    applySettings({ aodTimeoutSeconds: raw as AodTimeoutSeconds });
+    scheduleAodIdleCheck();
+  });
+}
+
+btnPreviewAod.addEventListener('click', () => {
+  hapticTap(engine.getSettings().hapticsEnabled);
+  closeSettings();
+  clearAodPreviewTimer();
+  aodPreviewTimer = window.setTimeout(() => {
+    aodPreviewTimer = null;
+    enterAodMode(true);
+  }, 220);
+});
+
+orbStage.addEventListener('dblclick', () => {
+  if (!isAodActive && !isAlarmRinging) {
+    hapticTap(engine.getSettings().hapticsEnabled);
+    enterAodMode(true);
+  }
+});
+
+aodOverlay.addEventListener('pointerdown', (event) => {
+  if (!isAodActive) {
+    return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+});
+
+aodOverlay.addEventListener('click', (event) => {
+  if (!isAodActive) {
+    return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+  exitAodMode();
+});
+
 function showDiagnosticsStatus(message: string): void {
   if (diagnosticsStatusTimer !== null) {
     window.clearTimeout(diagnosticsStatusTimer);
@@ -1313,6 +1584,7 @@ async function buildCurrentDiagnosticReport(): Promise<string> {
       phaseLabel: snap.step.label,
       isRunning: snap.isRunning,
       isAlarmRinging,
+      isAodActive,
       remainingMs: Math.round(snap.remainingMs),
       totalMs: Math.round(snap.totalMs),
       focusMinutes: settings.focusMinutes,
@@ -1327,6 +1599,8 @@ async function buildCurrentDiagnosticReport(): Promise<string> {
       notificationsEnabled: settings.notificationsEnabled,
       hapticsEnabled: settings.hapticsEnabled,
       alarmHapticsEnabled: settings.alarmHapticsEnabled,
+      aodEnabled: settings.aodEnabled,
+      aodTimeoutSeconds: settings.aodTimeoutSeconds,
     },
   });
 }
@@ -1389,15 +1663,51 @@ btnCopyLogs.addEventListener('click', async () => {
   }
 });
 
+// Actividad global para reiniciar o cancelar la espera Always-On
+document.addEventListener(
+  'pointerdown',
+  () => {
+    if (!isAodActive) {
+      scheduleAodIdleCheck();
+    }
+  },
+  { passive: true },
+);
+
+document.addEventListener(
+  'wheel',
+  () => {
+    if (!isAodActive) {
+      scheduleAodIdleCheck();
+    }
+  },
+  { passive: true },
+);
+
 // Re-sincronizar inmediatamente al regresar desde segundo plano
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') {
     syncFrame();
+    scheduleAodIdleCheck();
+  } else {
+    clearAodIdleTimer();
+    if (isAodActive) {
+      exitAodMode();
+    }
   }
 });
 
 // Atajos de teclado (Espacio, N, R, ,, H)
 document.addEventListener('keydown', (event) => {
+  if (isAodActive) {
+    event.preventDefault();
+    event.stopPropagation();
+    exitAodMode();
+    return;
+  }
+
+  scheduleAodIdleCheck();
+
   if (event.ctrlKey || event.metaKey || event.altKey) {
     return;
   }
@@ -1483,6 +1793,7 @@ async function bootstrap(): Promise<void> {
   setSoundVolume(engine.getSettings().soundVolume);
   renderSettingsControls(engine.getSettings());
   render();
+  scheduleAodIdleCheck();
 }
 
 void bootstrap();

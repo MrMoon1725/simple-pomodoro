@@ -22,6 +22,7 @@ export class FluidOrbController {
   private impulseBoost = 0;
   private rafId: number | null = null;
   private lastFrameTime: number | null = null;
+  private suspended = false;
   private onFrameCallback: (() => void) | null = null;
 
   constructor(
@@ -41,6 +42,21 @@ export class FluidOrbController {
     this.onFrameCallback = cb;
   }
 
+  public setSuspended(suspended: boolean): void {
+    if (this.suspended === suspended) {
+      return;
+    }
+    this.suspended = suspended;
+    if (suspended) {
+      this.stopLoop();
+      return;
+    }
+    this.draw();
+    if (this.shouldKeepAnimating() && this.rafId === null) {
+      this.startLoop();
+    }
+  }
+
   public setState(progress: number, isRunning: boolean): void {
     this.progress = Math.max(0, Math.min(1, progress));
     this.isRunning = isRunning;
@@ -48,6 +64,10 @@ export class FluidOrbController {
     const pct = Math.round(this.progress * 100);
     this.stage.setAttribute('aria-valuenow', String(pct));
     this.stage.classList.toggle('is-running', isRunning);
+
+    if (this.suspended) {
+      return;
+    }
 
     this.draw();
 
@@ -57,7 +77,7 @@ export class FluidOrbController {
   }
 
   public triggerStartPulse(): void {
-    if (!this.reducedMotionQuery.matches) {
+    if (!this.reducedMotionQuery.matches && !this.suspended) {
       this.impulseBoost = 5.2;
       this.ensureLoop();
     }
@@ -65,7 +85,7 @@ export class FluidOrbController {
   }
 
   public triggerPausePulse(): void {
-    if (!this.reducedMotionQuery.matches) {
+    if (!this.reducedMotionQuery.matches && !this.suspended) {
       this.impulseBoost = -3.8;
       this.ensureLoop();
     }
@@ -84,6 +104,9 @@ export class FluidOrbController {
   }
 
   private shouldKeepAnimating(): boolean {
+    if (this.suspended) {
+      return false;
+    }
     if (this.isRunning) {
       return true;
     }
@@ -94,6 +117,9 @@ export class FluidOrbController {
   }
 
   private ensureLoop(): void {
+    if (this.suspended) {
+      return;
+    }
     if (this.rafId === null) {
       this.startLoop();
     }
