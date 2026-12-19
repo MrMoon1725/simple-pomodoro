@@ -25,6 +25,7 @@ final class TimerNotificationHelper {
     static final String ACTION_TOGGLE = "com.simplepomodoro.app.ACTION_TOGGLE";
     static final String ACTION_NEXT = "com.simplepomodoro.app.ACTION_NEXT";
     static final String ACTION_RESET = "com.simplepomodoro.app.ACTION_RESET";
+    static final String ACTION_STOP_ALARM = "com.simplepomodoro.app.ACTION_STOP_ALARM";
 
     private static final Object COMPLETION_LOCK = new Object();
     private static String lastCompletionKey = "";
@@ -136,6 +137,16 @@ final class TimerNotificationHelper {
         return R.drawable.bg_notif_btn_secondary_focus;
     }
 
+    private static int getWideBtnBg(String phase) {
+        if ("shortBreak".equals(phase)) {
+            return R.drawable.bg_notif_wide_short;
+        }
+        if ("longBreak".equals(phase)) {
+            return R.drawable.bg_notif_wide_long;
+        }
+        return R.drawable.bg_notif_wide_focus;
+    }
+
     private static PendingIntent createOpenAppIntent(Context context) {
         Intent intent = new Intent(context, MainActivity.class);
         intent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -163,7 +174,8 @@ final class TimerNotificationHelper {
         long remainingMs,
         long totalMs,
         long endTimestamp,
-        boolean isRunning
+        boolean isRunning,
+        boolean isAlarmRinging
     ) {
         ensureChannels(context);
 
@@ -175,6 +187,50 @@ final class TimerNotificationHelper {
         String safeLabel = (phaseLabel == null || phaseLabel.isEmpty()) ? "ENFOQUE" : phaseLabel;
         int phaseColor = getPhaseColor(phase);
         int labelTextColor = getPhaseSubtleTextColor(phase);
+
+        if (isAlarmRinging) {
+            int wideBg = getWideBtnBg(phase);
+            PendingIntent stopAlarmIntent = createActionIntent(context, ACTION_STOP_ALARM, 104);
+
+            android.widget.RemoteViews alarmCollapsed = new android.widget.RemoteViews(
+                context.getPackageName(),
+                R.layout.notification_alarm_collapsed
+            );
+            alarmCollapsed.setTextViewText(R.id.notif_phase_label, safeLabel);
+            alarmCollapsed.setTextColor(R.id.notif_phase_label, labelTextColor);
+            alarmCollapsed.setInt(R.id.notif_btn_stop_alarm, "setBackgroundResource", wideBg);
+            alarmCollapsed.setOnClickPendingIntent(R.id.notif_btn_stop_alarm, stopAlarmIntent);
+
+            android.widget.RemoteViews alarmExpanded = new android.widget.RemoteViews(
+                context.getPackageName(),
+                R.layout.notification_alarm_expanded
+            );
+            alarmExpanded.setTextViewText(R.id.notif_phase_label, safeLabel);
+            alarmExpanded.setTextColor(R.id.notif_phase_label, labelTextColor);
+            alarmExpanded.setInt(R.id.notif_btn_stop_alarm, "setBackgroundResource", wideBg);
+            alarmExpanded.setOnClickPendingIntent(R.id.notif_btn_stop_alarm, stopAlarmIntent);
+
+            return new NotificationCompat.Builder(context, CHANNEL_ONGOING)
+                .setSmallIcon(R.drawable.ic_stat_timer)
+                .setColor(phaseColor)
+                .setColorized(true)
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setOnlyAlertOnce(true)
+                .setSilent(true)
+                .setOngoing(true)
+                .setAutoCancel(false)
+                .setContentIntent(createOpenAppIntent(context))
+                .setContentTitle(safeLabel + " · ¡Tiempo completado!")
+                .setContentText("Pulsa para detener la alarma")
+                .setStyle(new NotificationCompat.DecoratedCustomViewStyle())
+                .setCustomContentView(alarmCollapsed)
+                .setCustomBigContentView(alarmExpanded)
+                .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+                .build();
+        }
+
         int primaryBg = getPrimaryBtnBg(phase);
         int secondaryBg = getSecondaryBtnBg(phase);
 

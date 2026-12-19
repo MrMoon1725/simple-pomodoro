@@ -3,7 +3,7 @@ import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import type { PhaseType } from './pomodoro';
 
-export type TimerRemoteAction = 'toggle' | 'next' | 'reset';
+export type TimerRemoteAction = 'toggle' | 'next' | 'reset' | 'stopAlarm';
 
 export interface TimerNotificationPayload {
   phase: PhaseType;
@@ -14,6 +14,7 @@ export interface TimerNotificationPayload {
   endTimestamp: number | null;
   isRunning: boolean;
   isAtStart: boolean;
+  isAlarmRinging: boolean;
   progress: number;
   soundEnabled: boolean;
   notificationsEnabled: boolean;
@@ -293,7 +294,12 @@ export function subscribeTimerRemoteActions(
 
   if (isCapacitorNative()) {
     void TimerNotification.addListener('timerAction', (ev) => {
-      if (ev?.action === 'toggle' || ev?.action === 'next' || ev?.action === 'reset') {
+      if (
+        ev?.action === 'toggle' ||
+        ev?.action === 'next' ||
+        ev?.action === 'reset' ||
+        ev?.action === 'stopAlarm'
+      ) {
         handler(ev.action);
       }
     }).catch(() => undefined);

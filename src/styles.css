@@ -387,8 +387,30 @@ html.is-electron .icon-btn {
 }
 
 .timer-display[hidden],
+.alarm-ripple-wrap[hidden],
 .stop-alarm-btn[hidden] {
   display: none;
+}
+
+.timer-display.is-revealing {
+  animation: timerDropReveal 320ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+.alarm-ripple-wrap {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.alarm-wave-ring {
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 2.5px solid var(--phase-color);
+  opacity: 0;
+  pointer-events: none;
 }
 
 .stop-alarm-btn {
@@ -408,13 +430,11 @@ html.is-electron .icon-btn {
   color: var(--text-on-accent);
   font-family: inherit;
   cursor: pointer;
-  box-shadow: 0 0 0 0 var(--phase-halo);
-  animation: alarmBtnPulse 2s ease-in-out infinite;
   transition: transform 140ms ease;
 }
 
 .stop-alarm-btn:active {
-  transform: scale(0.94);
+  transform: scale(0.92);
 }
 
 .stop-alarm-btn:focus-visible {
@@ -435,15 +455,130 @@ html.is-electron .icon-btn {
   text-align: center;
 }
 
-@keyframes alarmBtnPulse {
+/* Entrada gota de agua */
+.alarm-ripple-wrap.is-entering .stop-alarm-btn {
+  animation: alarmDropIn 480ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+.alarm-ripple-wrap.is-entering .alarm-wave-1 {
+  animation: alarmWaveOut 780ms cubic-bezier(0.2, 0.85, 0.25, 1) forwards;
+}
+
+.alarm-ripple-wrap.is-entering .alarm-wave-2 {
+  animation: alarmWaveOutOuter 920ms cubic-bezier(0.2, 0.85, 0.25, 1) 110ms forwards;
+}
+
+/* Onda suave activa */
+.alarm-ripple-wrap.is-active .alarm-wave-1 {
+  animation: alarmWaveBreathe 2.4s ease-out infinite;
+}
+
+/* Salida gota de agua inversa */
+.alarm-ripple-wrap.is-dismissing .stop-alarm-btn {
+  animation: alarmDropOut 320ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.alarm-ripple-wrap.is-dismissing .alarm-wave-1 {
+  animation: alarmWaveIn 320ms cubic-bezier(0.35, 0, 0.2, 1) forwards;
+}
+
+.alarm-ripple-wrap.is-dismissing .alarm-wave-2 {
+  animation: alarmWaveIn 360ms cubic-bezier(0.35, 0, 0.2, 1) 40ms forwards;
+}
+
+@keyframes alarmDropIn {
   0% {
-    box-shadow: 0 0 0 0 var(--phase-halo);
+    transform: scale(0.56);
+    opacity: 0;
   }
-  70% {
-    box-shadow: 0 0 0 18px transparent;
+  62% {
+    transform: scale(1.06);
+    opacity: 1;
   }
   100% {
-    box-shadow: 0 0 0 0 transparent;
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes alarmDropOut {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  30% {
+    transform: scale(1.05);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.54);
+    opacity: 0;
+  }
+}
+
+@keyframes alarmWaveOut {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.78;
+    border-width: 3px;
+  }
+  100% {
+    transform: scale(1.52);
+    opacity: 0;
+    border-width: 1px;
+  }
+}
+
+@keyframes alarmWaveOutOuter {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.52;
+    border-width: 2.5px;
+  }
+  100% {
+    transform: scale(1.68);
+    opacity: 0;
+    border-width: 1px;
+  }
+}
+
+@keyframes alarmWaveBreathe {
+  0% {
+    transform: scale(1);
+    opacity: 0.36;
+  }
+  100% {
+    transform: scale(1.44);
+    opacity: 0;
+  }
+}
+
+@keyframes alarmWaveIn {
+  0% {
+    transform: scale(1.42);
+    opacity: 0;
+    border-width: 1px;
+  }
+  45% {
+    transform: scale(1.12);
+    opacity: 0.55;
+    border-width: 2.5px;
+  }
+  100% {
+    transform: scale(0.76);
+    opacity: 0;
+    border-width: 3px;
+  }
+}
+
+@keyframes timerDropReveal {
+  0% {
+    transform: scale(0.82);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
   }
 }
 

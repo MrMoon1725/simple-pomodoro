@@ -20,6 +20,7 @@ public class TimerNotificationService extends Service {
     static final String EXTRA_TOTAL_MS = "totalMs";
     static final String EXTRA_END_TIMESTAMP = "endTimestamp";
     static final String EXTRA_IS_RUNNING = "isRunning";
+    static final String EXTRA_IS_ALARM_RINGING = "isAlarmRinging";
     static final String EXTRA_SOUND_ENABLED = "soundEnabled";
     static final String EXTRA_AUTO_ADVANCE = "autoAdvance";
     static final String EXTRA_NEXT_LABEL = "nextLabel";
@@ -42,6 +43,7 @@ public class TimerNotificationService extends Service {
     private long totalMs = 25L * 60_000L;
     private long endTimestamp = 0L;
     private boolean isRunning = false;
+    private boolean isAlarmRinging = false;
     private boolean soundEnabled = true;
     private boolean autoAdvance = false;
     private String nextLabel = "DESCANSO CORTO";
@@ -81,7 +83,8 @@ public class TimerNotificationService extends Service {
                     left,
                     totalMs,
                     endTimestamp,
-                    true
+                    true,
+                    false
                 );
                 try {
                     NotificationManagerCompat.from(TimerNotificationService.this)
@@ -144,6 +147,7 @@ public class TimerNotificationService extends Service {
         totalMs = Math.max(1000L, intent.getLongExtra(EXTRA_TOTAL_MS, 25L * 60_000L));
         long providedEnd = intent.getLongExtra(EXTRA_END_TIMESTAMP, 0L);
         isRunning = intent.getBooleanExtra(EXTRA_IS_RUNNING, true);
+        isAlarmRinging = intent.getBooleanExtra(EXTRA_IS_ALARM_RINGING, false);
         endTimestamp = isRunning
             ? (providedEnd > 0L ? providedEnd : System.currentTimeMillis() + remainingMs)
             : 0L;
@@ -164,7 +168,8 @@ public class TimerNotificationService extends Service {
             initialLeft,
             totalMs,
             endTimestamp,
-            isRunning
+            isRunning,
+            isAlarmRinging
         );
 
         try {

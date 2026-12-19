@@ -12,6 +12,19 @@ public class TimerActionReceiver extends BroadcastReceiver {
         }
 
         String action = intent.getAction();
+        if (TimerNotificationHelper.ACTION_STOP_ALARM.equals(action)) {
+            androidx.core.app.NotificationManagerCompat.from(context)
+                .cancel(TimerNotificationHelper.ALERT_ID);
+            boolean handled = TimerNotificationPlugin.dispatchAction("stopAlarm");
+            if (!handled) {
+                TimerNotificationService.stopAndClear(context);
+                Intent openIntent = new Intent(context, MainActivity.class);
+                openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                context.startActivity(openIntent);
+            }
+            return;
+        }
+
         String jsAction;
         if (TimerNotificationHelper.ACTION_TOGGLE.equals(action)) {
             jsAction = "toggle";

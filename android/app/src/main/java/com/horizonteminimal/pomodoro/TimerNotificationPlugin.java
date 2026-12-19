@@ -101,8 +101,9 @@ public class TimerNotificationPlugin extends Plugin {
         boolean notificationsEnabled = Boolean.TRUE.equals(call.getBoolean("notificationsEnabled", true));
         boolean isRunning = Boolean.TRUE.equals(call.getBoolean("isRunning", false));
         boolean isAtStart = Boolean.TRUE.equals(call.getBoolean("isAtStart", true));
+        boolean isAlarmRinging = Boolean.TRUE.equals(call.getBoolean("isAlarmRinging", false));
 
-        if (!notificationsEnabled || (!isRunning && isAtStart)) {
+        if (!notificationsEnabled || (!isRunning && isAtStart && !isAlarmRinging)) {
             TimerNotificationService.stopAndClear(context);
             call.resolve();
             return;
@@ -134,7 +135,8 @@ public class TimerNotificationPlugin extends Plugin {
             remainingMs,
             totalMs,
             isRunning ? endTimestamp : 0L,
-            isRunning
+            isRunning,
+            isAlarmRinging
         );
         try {
             NotificationManagerCompat.from(context)
@@ -150,6 +152,7 @@ public class TimerNotificationPlugin extends Plugin {
         serviceIntent.putExtra(TimerNotificationService.EXTRA_TOTAL_MS, totalMs);
         serviceIntent.putExtra(TimerNotificationService.EXTRA_END_TIMESTAMP, isRunning ? endTimestamp : 0L);
         serviceIntent.putExtra(TimerNotificationService.EXTRA_IS_RUNNING, isRunning);
+        serviceIntent.putExtra(TimerNotificationService.EXTRA_IS_ALARM_RINGING, isAlarmRinging);
         serviceIntent.putExtra(TimerNotificationService.EXTRA_SOUND_ENABLED, soundEnabled);
         serviceIntent.putExtra(TimerNotificationService.EXTRA_AUTO_ADVANCE, autoAdvance);
         serviceIntent.putExtra(TimerNotificationService.EXTRA_NEXT_LABEL, nextLabel);

@@ -77,6 +77,7 @@ const orbStage = getEl<HTMLElement>('orb-stage');
 const orbTrack = getEl<SVGPathElement>('orb-track');
 const orbActive = getEl<SVGPathElement>('orb-active');
 const timerDisplay = getEl<HTMLElement>('timer-display');
+const alarmRippleWrap = getEl<HTMLElement>('alarm-ripple-wrap');
 const btnStopAlarm = getEl<HTMLButtonElement>('btn-stop-alarm');
 
 const btnReset = getEl<HTMLButtonElement>('btn-reset');
@@ -148,6 +149,9 @@ const ALARM_REPEAT_INTERVAL_MS = 4000;
 let isAlarmRinging = false;
 let alarmRepeatCount = 0;
 let alarmRepeatTimer: number | null = null;
+let alarmEnterTimer: number | null = null;
+let alarmDismissTimer: number | null = null;
+let alarmRevealTimer: number | null = null;
 let historyEntries: HistoryEntry[] = loadHistory();
 let historyFilter: 'all' | 'focus' | 'breaks' = 'all';
 let clearConfirmTimer: number | null = null;
@@ -181,6 +185,7 @@ function buildTimerNotificationPayload(
     endTimestamp: snap.endTimestamp,
     isRunning: snap.isRunning,
     isAtStart,
+    isAlarmRinging,
     progress: snap.progress,
     soundEnabled: settings.soundEnabled,
     notificationsEnabled: settings.notificationsEnabled,
@@ -195,7 +200,7 @@ function syncNotification(snap: PomodoroSnapshot, formatted: string, force = fal
   const isAtStart = !snap.isRunning && snap.remainingMs >= snap.totalMs - 250;
 
   if (isElectron()) {
-    const key = `${snap.stepIndex}|${formatted}|${snap.isRunning}|${isAtStart}|${settings.notificationsEnabled}|${settings.soundEnabled}|${settings.autoAdvance}`;
+    const key = `${snap.stepIndex}|${formatted}|${snap.isRunning}|${isAtStart}|${isAlarmRinging}|${settings.notificationsEnabled}|${settings.soundEnabled}|${settings.autoAdvance}`;
     if (force || key !== lastElectronSyncKey) {
       lastElectronSyncKey = key;
       syncTimerNotification(buildTimerNotificationPayload(snap, formatted));
@@ -207,7 +212,7 @@ function syncNotification(snap: PomodoroSnapshot, formatted: string, force = fal
     const timeToken = snap.isRunning
       ? String(snap.endTimestamp ?? '')
       : String(Math.ceil(snap.remainingMs / 1000));
-    const key = `${snap.stepIndex}|${snap.isRunning}|${isAtStart}|${timeToken}|${settings.notificationsEnabled}|${settings.soundEnabled}|${settings.autoAdvance}`;
+    const key = `${snap.stepIndex}|${snap.isRunning}|${isAtStart}|${isAlarmRinging}|${timeToken}|${settings.notificationsEnabled}|${settings.soundEnabled}|${settings.autoAdvance}`;
     if (force || key !== lastNativeSyncKey) {
       lastNativeSyncKey = key;
       syncTimerNotification(buildTimerNotificationPayload(snap, formatted));
@@ -447,13 +452,22 @@ function closeHistory(): void {
   }
 }
 
-function renderAlarmButtonState(): void {
-  setHidden(timerDisplay, isAlarmRinging);
-  setHidden(btnStopAlarm, !isAlarmRinging);
-  orbStage.classList.toggle('is-alarm-ringing', isAlarmRinging);
+function clearAlarmAnimTimers(): void {
+  if (alarmEnterTimer !== null) {
+    window.clearTimeout(alarmEnterTimer);
+    alarmEnterTimer = null;
+  }
+  if (alarmDismissTimer !== null) {
+    window.clearTimeout(alarmDismissTimer);
+    alarmDismissTimer = null;
+  }
+  if (alarmRevealTimer !== null) {
+    window.clearTimeout(alarmRevealTimer);
+    alarmRevealTimer = null;
+  }
 }
 
-function stopRepeatingAlarm(): void {
+function stopRepeatingAlarm(animate = true): void {
   if (alarmRepeatTimer !== null) {
     window.clearTimeout(alarmRepeatTimer);
     alarmRepeatTimer = null;
@@ -461,10 +475,45 @@ function stopRepeatingAlarm(): void {
   const wasRinging = isAlarmRinging;
   isAlarmRinging = false;
   alarmRepeatCount = 0;
-  if (wasRinging) {
-    stopAlarmAudio();
+
+  if (!wasRinging) {
+    return;
   }
-  renderAlarmButtonState();
+
+  stopAlarmAudio();
+  clearAlarmAnimTimers();
+
+  const snap = engine.getSnapshot();
+  syncNotification(snap, formatTime(snap.remainingMs), true);
+  fluidOrb.triggerPausePulse();
+
+  if (animate) {
+    alarmRippleWrap.classList.remove('is-entering', 'is-active');
+    void alarmRippleWrap.getBoundingClientRect();
+    alarmRippleWrap.classList.add('is-dismissing');
+    orbStage.classList.remove('is-alarm-ringing');
+
+    alarmDismissTimer = window.setTimeout(() => {
+      alarmDismissTimer = null;
+      alarmRippleWrap.classList.remove('is-dismissing');
+      setHidden(alarmRippleWrap, true);
+      setHidden(timerDisplay, false);
+      timerDisplay.classList.remove('is-revealing');
+      void timerDisplay.getBoundingClientRect();
+      timerDisplay.classList.add('is-revealing');
+
+      alarmRevealTimer = window.setTimeout(() => {
+        alarmRevealTimer = null;
+        timerDisplay.classList.remove('is-revealing');
+      }, 340);
+    }, 320);
+  } else {
+    alarmRippleWrap.classList.remove('is-entering', 'is-active', 'is-dismissing');
+    setHidden(alarmRippleWrap, true);
+    setHidden(timerDisplay, false);
+    timerDisplay.classList.remove('is-revealing');
+    orbStage.classList.remove('is-alarm-ringing');
+  }
 }
 
 function startRepeatingAlarm(completedPhase: PhaseType, nextPhase: PhaseType): void {
@@ -472,19 +521,41 @@ function startRepeatingAlarm(completedPhase: PhaseType, nextPhase: PhaseType): v
     window.clearTimeout(alarmRepeatTimer);
     alarmRepeatTimer = null;
   }
+  clearAlarmAnimTimers();
+
   isAlarmRinging = true;
   alarmRepeatCount = 1;
-  renderAlarmButtonState();
+
+  timerDisplay.classList.remove('is-revealing');
+  setHidden(timerDisplay, true);
+  setHidden(alarmRippleWrap, false);
+  alarmRippleWrap.classList.remove('is-entering', 'is-active', 'is-dismissing');
+  void alarmRippleWrap.getBoundingClientRect();
+  alarmRippleWrap.classList.add('is-entering');
+  orbStage.classList.add('is-alarm-ringing');
+
+  alarmEnterTimer = window.setTimeout(() => {
+    alarmEnterTimer = null;
+    if (isAlarmRinging) {
+      alarmRippleWrap.classList.remove('is-entering');
+      alarmRippleWrap.classList.add('is-active');
+    }
+  }, 520);
+
+  fluidOrb.triggerStartPulse();
   playPhaseComplete(completedPhase, nextPhase);
+
+  const snap = engine.getSnapshot();
+  syncNotification(snap, formatTime(snap.remainingMs), true);
 
   const scheduleNext = (): void => {
     alarmRepeatTimer = window.setTimeout(() => {
       if (!isAlarmRinging || !engine.getSettings().soundEnabled) {
-        stopRepeatingAlarm();
+        stopRepeatingAlarm(true);
         return;
       }
       if (alarmRepeatCount >= MAX_ALARM_REPEATS) {
-        stopRepeatingAlarm();
+        stopRepeatingAlarm(true);
         return;
       }
       alarmRepeatCount += 1;
@@ -687,8 +758,8 @@ function readDurationInput(
 
 btnToggle.addEventListener('click', handleToggle);
 btnStopAlarm.addEventListener('click', () => {
-  hapticTap(engine.getSettings().hapticsEnabled);
-  stopRepeatingAlarm();
+  hapticDropletPause(engine.getSettings().hapticsEnabled);
+  stopRepeatingAlarm(true);
 });
 btnNext.addEventListener('click', handleNextPhase);
 btnReset.addEventListener('click', handleReset);
@@ -998,6 +1069,8 @@ async function bootstrap(): Promise<void> {
       handleNextPhase();
     } else if (action === 'reset') {
       handleReset();
+    } else if (action === 'stopAlarm') {
+      stopRepeatingAlarm(true);
     }
   });
 
