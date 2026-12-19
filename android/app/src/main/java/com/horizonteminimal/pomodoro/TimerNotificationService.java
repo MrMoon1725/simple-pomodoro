@@ -50,7 +50,7 @@ public class TimerNotificationService extends Service {
         final Intent copy = new Intent(intent);
         instance.handler.post(() -> {
             if (sInstance == instance) {
-                instance.applyIntentState(copy, false);
+                instance.applyIntentState(copy, false, -1);
             }
         });
         return true;
@@ -235,9 +235,29 @@ public class TimerNotificationService extends Service {
             } catch (Exception ignored) {
                 // Ignorar si ya no estaba en primer plano
             }
+            instance.stopSelf();
         }
-        context.stopService(new Intent(context, TimerNotificationService.class));
         TimerNotificationHelper.cancelOngoing(context);
+    }
+
+    private void promoteToForeground(Notification notification) {
+        int fgsType = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+            ? ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            : 0;
+        ServiceCompat.startForeground(this, TimerNotificationHelper.ONGOING_ID, notification, fgsType);
+    }
+
+    private Notification buildPlaceholderNotification() {
+        return TimerNotificationHelper.buildTimerNotification(
+            this,
+            phase,
+            phaseLabel,
+            0L,
+            totalMs,
+            0L,
+            false,
+            false
+        );
     }
 
     @Override
@@ -251,18 +271,33 @@ public class TimerNotificationService extends Service {
     @Override
     public int onStartCommand(@Nullable Intent intent, int flags, int startId) {
         if (intent == null) {
-            stopSelf();
+            try {
+                promoteToForeground(buildPlaceholderNotification());
+                ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
+            } catch (Exception e) {
+                AppCrashLogger.logEvent(this, "TimerService", "startForeground (null intent) falló: " + e.getMessage());
+            }
+            TimerNotificationHelper.cancelOngoing(this);
+            stopSelf(startId);
             return START_NOT_STICKY;
         }
-        applyIntentState(intent, true);
+        applyIntentState(intent, true, startId);
         return START_NOT_STICKY;
     }
 
-    private void applyIntentState(Intent intent, boolean callStartForeground) {
+    private void applyIntentState(Intent intent, boolean callStartForeground, int startId) {
         long gen = intent.getLongExtra(EXTRA_GENERATION, 0L);
-        if (!sShouldBeActive || (gen > 0L && gen < sGeneration.get())) {
+        boolean isStale = !sShouldBeActive || (gen > 0L && gen < sGeneration.get());
+        if (isStale) {
             if (callStartForeground) {
-                stopSelf();
+                try {
+                    promoteToForeground(buildPlaceholderNotification());
+                    ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
+                } catch (Exception e) {
+                    AppCrashLogger.logEvent(this, "TimerService", "startForeground (stale intent) falló: " + e.getMessage());
+                }
+                TimerNotificationHelper.cancelOngoing(this);
+                stopSelf(startId);
             }
             return;
         }
@@ -311,13 +346,10 @@ public class TimerNotificationService extends Service {
 
         if (callStartForeground) {
             try {
-                int fgsType = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
-                    ? ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-                    : 0;
-                ServiceCompat.startForeground(this, TimerNotificationHelper.ONGOING_ID, notification, fgsType);
+                promoteToForeground(notification);
             } catch (Exception e) {
                 AppCrashLogger.logEvent(this, "TimerService", "startForeground falló: " + e.getMessage());
-                stopSelf();
+                stopSelf(startId);
                 return;
             }
         } else if (TimerNotificationHelper.canPostNotifications(this)) {
