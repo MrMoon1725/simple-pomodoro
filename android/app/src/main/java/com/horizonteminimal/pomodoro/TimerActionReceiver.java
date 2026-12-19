@@ -13,6 +13,7 @@ public class TimerActionReceiver extends BroadcastReceiver {
 
         String action = intent.getAction();
         if (TimerNotificationHelper.ACTION_STOP_ALARM.equals(action)) {
+            NativeAlarmPlayer.stop();
             androidx.core.app.NotificationManagerCompat.from(context)
                 .cancel(TimerNotificationHelper.ALERT_ID);
             boolean handled = TimerNotificationPlugin.dispatchAction("stopAlarm");
@@ -24,6 +25,8 @@ public class TimerActionReceiver extends BroadcastReceiver {
             }
             return;
         }
+
+        NativeAlarmPlayer.stop();
 
         String jsAction;
         if (TimerNotificationHelper.ACTION_TOGGLE.equals(action)) {

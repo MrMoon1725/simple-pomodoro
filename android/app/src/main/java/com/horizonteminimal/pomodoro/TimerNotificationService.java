@@ -22,6 +22,8 @@ public class TimerNotificationService extends Service {
     static final String EXTRA_IS_RUNNING = "isRunning";
     static final String EXTRA_IS_ALARM_RINGING = "isAlarmRinging";
     static final String EXTRA_SOUND_ENABLED = "soundEnabled";
+    static final String EXTRA_REPEAT_ALARM = "repeatAlarm";
+    static final String EXTRA_SOUND_VOLUME = "soundVolume";
     static final String EXTRA_AUTO_ADVANCE = "autoAdvance";
     static final String EXTRA_NEXT_LABEL = "nextLabel";
     static final String EXTRA_NEXT_FORMATTED_TIME = "nextFormattedTime";
@@ -45,6 +47,8 @@ public class TimerNotificationService extends Service {
     private boolean isRunning = false;
     private boolean isAlarmRinging = false;
     private boolean soundEnabled = true;
+    private boolean repeatAlarm = false;
+    private int soundVolume = 85;
     private boolean autoAdvance = false;
     private String nextLabel = "DESCANSO CORTO";
     private String nextFormattedTime = "05:00";
@@ -57,6 +61,7 @@ public class TimerNotificationService extends Service {
             }
             long left = Math.max(0L, endTimestamp - System.currentTimeMillis());
             if (left <= 0L) {
+                String completionKey = String.valueOf(endTimestamp);
                 TimerNotificationHelper.showPhaseComplete(
                     TimerNotificationService.this,
                     phase,
@@ -64,9 +69,50 @@ public class TimerNotificationService extends Service {
                     nextLabel,
                     nextFormattedTime,
                     autoAdvance,
-                    soundEnabled,
-                    String.valueOf(endTimestamp)
+                    false,
+                    completionKey
                 );
+
+                boolean shouldPlaySound = soundEnabled && soundVolume > 0;
+                if (shouldPlaySound) {
+                    NativeAlarmPlayer.play(
+                        TimerNotificationService.this,
+                        repeatAlarm,
+                        soundVolume,
+                        completionKey,
+                        () -> {
+                            TimerNotificationPlugin.dispatchAction("stopAlarm");
+                            if (!isRunning) {
+                                stopAndClear(TimerNotificationService.this);
+                            }
+                        }
+                    );
+                }
+
+                if (repeatAlarm && shouldPlaySound) {
+                    isRunning = false;
+                    isAlarmRinging = true;
+                    if (TimerNotificationHelper.canPostNotifications(TimerNotificationService.this)) {
+                        Notification alarmNotif = TimerNotificationHelper.buildTimerNotification(
+                            TimerNotificationService.this,
+                            phase,
+                            phaseLabel,
+                            0L,
+                            totalMs,
+                            0L,
+                            false,
+                            true
+                        );
+                        try {
+                            NotificationManagerCompat.from(TimerNotificationService.this)
+                                .notify(TimerNotificationHelper.ONGOING_ID, alarmNotif);
+                        } catch (SecurityException ignored) {
+                            // Permiso revocado en tiempo de ejecución
+                        }
+                    }
+                    return;
+                }
+
                 ServiceCompat.stopForeground(
                     TimerNotificationService.this,
                     ServiceCompat.STOP_FOREGROUND_REMOVE
@@ -152,6 +198,8 @@ public class TimerNotificationService extends Service {
             ? (providedEnd > 0L ? providedEnd : System.currentTimeMillis() + remainingMs)
             : 0L;
         soundEnabled = intent.getBooleanExtra(EXTRA_SOUND_ENABLED, true);
+        repeatAlarm = intent.getBooleanExtra(EXTRA_REPEAT_ALARM, false);
+        soundVolume = Math.max(0, Math.min(100, intent.getIntExtra(EXTRA_SOUND_VOLUME, 85)));
         autoAdvance = intent.getBooleanExtra(EXTRA_AUTO_ADVANCE, false);
         nextLabel = intent.getStringExtra(EXTRA_NEXT_LABEL);
         if (nextLabel == null) nextLabel = "Siguiente fase";

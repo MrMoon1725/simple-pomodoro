@@ -50,6 +50,9 @@ import {
   isCapacitorNative,
   isElectron,
   notifyPhaseComplete,
+  playNativeAlarm,
+  setNativeAlarmVolume,
+  stopNativeAlarm,
   subscribeTimerRemoteActions,
   syncTimerNotification,
   toggleAlwaysOnTop,
@@ -188,6 +191,8 @@ function buildTimerNotificationPayload(
     isAlarmRinging,
     progress: snap.progress,
     soundEnabled: settings.soundEnabled,
+    repeatAlarm: settings.repeatAlarm,
+    soundVolume: settings.soundVolume,
     notificationsEnabled: settings.notificationsEnabled,
     autoAdvance: settings.autoAdvance,
     nextLabel: next.step.label,
@@ -212,7 +217,7 @@ function syncNotification(snap: PomodoroSnapshot, formatted: string, force = fal
     const timeToken = snap.isRunning
       ? String(snap.endTimestamp ?? '')
       : String(Math.ceil(snap.remainingMs / 1000));
-    const key = `${snap.stepIndex}|${snap.isRunning}|${isAtStart}|${isAlarmRinging}|${timeToken}|${settings.notificationsEnabled}|${settings.soundEnabled}|${settings.autoAdvance}`;
+    const key = `${snap.stepIndex}|${snap.isRunning}|${isAtStart}|${isAlarmRinging}|${timeToken}|${settings.notificationsEnabled}|${settings.soundEnabled}|${settings.repeatAlarm}|${settings.soundVolume}|${settings.autoAdvance}`;
     if (force || key !== lastNativeSyncKey) {
       lastNativeSyncKey = key;
       syncTimerNotification(buildTimerNotificationPayload(snap, formatted));
@@ -322,6 +327,7 @@ function applySettings(partial: Partial<PomodoroSettings>): void {
   const updated = engine.updateSettings(partial);
   saveSettings(updated);
   setSoundVolume(updated.soundVolume);
+  setNativeAlarmVolume(updated.soundVolume);
   renderSettingsControls(updated);
   render();
 }
@@ -477,10 +483,12 @@ function stopRepeatingAlarm(animate = true): void {
   alarmRepeatCount = 0;
 
   if (!wasRinging) {
+    stopNativeAlarm();
     return;
   }
 
   stopAlarmAudio();
+  stopNativeAlarm();
   clearAlarmAnimTimers();
 
   const snap = engine.getSnapshot();
@@ -516,7 +524,11 @@ function stopRepeatingAlarm(animate = true): void {
   }
 }
 
-function startRepeatingAlarm(completedPhase: PhaseType, nextPhase: PhaseType): void {
+function startRepeatingAlarm(
+  completedPhase: PhaseType,
+  nextPhase: PhaseType,
+  nativeAudio = false,
+): void {
   if (alarmRepeatTimer !== null) {
     window.clearTimeout(alarmRepeatTimer);
     alarmRepeatTimer = null;
@@ -543,10 +555,16 @@ function startRepeatingAlarm(completedPhase: PhaseType, nextPhase: PhaseType): v
   }, 520);
 
   fluidOrb.triggerStartPulse();
-  playPhaseComplete(completedPhase, nextPhase);
+  if (!nativeAudio) {
+    playPhaseComplete(completedPhase, nextPhase);
+  }
 
   const snap = engine.getSnapshot();
   syncNotification(snap, formatTime(snap.remainingMs), true);
+
+  if (nativeAudio) {
+    return;
+  }
 
   const scheduleNext = (): void => {
     alarmRepeatTimer = window.setTimeout(() => {
@@ -572,6 +590,7 @@ function syncFrame(): void {
   const result = engine.tick(Date.now());
   if (result.completed && result.completedPhase) {
     const settings = engine.getSettings();
+    const completionKey = String(result.completedEndTimestamp ?? Date.now());
     const plannedSec = Math.round(engine.getDurationMs(result.completedPhase) / 1000);
     historyEntries = recordHistoryEntry({
       timestamp: Date.now(),
@@ -586,8 +605,17 @@ function syncFrame(): void {
       renderHistoryDialog();
     }
     if (settings.soundEnabled) {
-      if (settings.repeatAlarm) {
-        startRepeatingAlarm(result.completedPhase, result.newStep.type);
+      if (isCapacitorNative()) {
+        playNativeAlarm({
+          repeat: settings.repeatAlarm,
+          volume: settings.soundVolume,
+          completionKey,
+        });
+        if (settings.repeatAlarm) {
+          startRepeatingAlarm(result.completedPhase, result.newStep.type, true);
+        }
+      } else if (settings.repeatAlarm) {
+        startRepeatingAlarm(result.completedPhase, result.newStep.type, false);
       } else {
         playPhaseComplete(result.completedPhase, result.newStep.type);
       }
@@ -602,7 +630,7 @@ function syncFrame(): void {
       autoAdvance: settings.autoAdvance,
       soundEnabled: settings.soundEnabled,
       notificationsEnabled: settings.notificationsEnabled,
-      completionKey: String(result.completedEndTimestamp ?? Date.now()),
+      completionKey,
     });
   }
   render();
@@ -932,6 +960,7 @@ toggleSound.addEventListener('click', () => {
 inputVolume.addEventListener('input', () => {
   const val = clampDuration(inputVolume.value, 0, 100, 85);
   setSoundVolume(val);
+  setNativeAlarmVolume(val);
   if (val === 0) {
     stopRepeatingAlarm();
   }

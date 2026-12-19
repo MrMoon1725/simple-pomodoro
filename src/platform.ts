@@ -17,6 +17,8 @@ export interface TimerNotificationPayload {
   isAlarmRinging: boolean;
   progress: number;
   soundEnabled: boolean;
+  repeatAlarm: boolean;
+  soundVolume: number;
   notificationsEnabled: boolean;
   autoAdvance: boolean;
   nextLabel: string;
@@ -66,6 +68,9 @@ interface TimerNotificationCapacitorPlugin {
   checkPermissions: () => Promise<NotificationPermissionStatus>;
   requestPermissions: () => Promise<NotificationPermissionStatus>;
   updateTimer: (payload: TimerNotificationPayload) => Promise<void>;
+  playAlarm: (options: { repeat: boolean; volume: number; completionKey: string }) => Promise<void>;
+  stopAlarm: () => Promise<void>;
+  setAlarmVolume: (options: { volume: number }) => Promise<void>;
   showPhaseComplete: (payload: PhaseCompleteNotificationPayload) => Promise<void>;
   clearTimer: () => Promise<void>;
   addListener: (
@@ -282,6 +287,31 @@ export function clearTimerNotification(): void {
   if (isCapacitorNative()) {
     void TimerNotification.clearTimer().catch(() => undefined);
   }
+}
+
+export function playNativeAlarm(options: {
+  repeat: boolean;
+  volume: number;
+  completionKey: string;
+}): void {
+  if (!isCapacitorNative()) {
+    return;
+  }
+  void TimerNotification.playAlarm(options).catch(() => undefined);
+}
+
+export function stopNativeAlarm(): void {
+  if (!isCapacitorNative()) {
+    return;
+  }
+  void TimerNotification.stopAlarm().catch(() => undefined);
+}
+
+export function setNativeAlarmVolume(volume: number): void {
+  if (!isCapacitorNative()) {
+    return;
+  }
+  void TimerNotification.setAlarmVolume({ volume }).catch(() => undefined);
 }
 
 export function subscribeTimerRemoteActions(
