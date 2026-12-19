@@ -1506,6 +1506,57 @@ html.is-native .settings-dialog {
   box-shadow: 0 0 0 3px var(--phase-halo);
 }
 
+/* Selector de estilo de sonido */
+.sound-profile-row {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 2px 0 4px;
+  transition: opacity 160ms ease;
+}
+
+.sound-profile-row.is-muted {
+  opacity: 0.48;
+}
+
+.sound-profile-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sound-profile-pill {
+  min-height: 36px;
+  padding: 0 13px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--surface-elevated);
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    transform 120ms ease;
+}
+
+.sound-profile-pill:hover {
+  border-color: var(--border-control);
+  color: var(--text-primary);
+}
+
+.sound-profile-pill:active {
+  transform: scale(0.96);
+}
+
+.sound-profile-pill.is-active {
+  background-color: var(--phase-color);
+  border-color: var(--phase-color);
+  color: var(--text-on-accent);
+}
+
 /* Atajos */
 .shortcuts-grid {
   display: grid;
@@ -2134,13 +2185,15 @@ html.is-aod-active .app {
 .aod-overlay {
   position: fixed;
   inset: 0;
+  width: 100%;
+  height: 100%;
   z-index: 90;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   background-color: #000000;
-  color: rgba(255, 255, 255, var(--aod-opacity, 0.62));
+  color: rgba(255, 255, 255, var(--aod-opacity, 0.42));
   cursor: pointer;
   user-select: none;
   touch-action: manipulation;
@@ -2149,6 +2202,10 @@ html.is-aod-active .app {
     max(env(safe-area-inset-right, 0px), var(--safe-right, 0px))
     max(env(safe-area-inset-bottom, 0px), var(--safe-bottom, 0px))
     max(env(safe-area-inset-left, 0px), var(--safe-left, 0px));
+}
+
+.aod-overlay > * {
+  pointer-events: none;
 }
 
 .aod-overlay.is-entering {
@@ -2184,7 +2241,7 @@ html.is-aod-active .app {
   height: 7px;
   border-radius: 50%;
   background-color: var(--phase-color);
-  opacity: calc(var(--aod-opacity, 0.62) * 0.92);
+  opacity: calc(var(--aod-opacity, 0.42) * 0.92);
 }
 
 .aod-phase-label {
@@ -2192,7 +2249,7 @@ html.is-aod-active .app {
   font-weight: 500;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, calc(var(--aod-opacity, 0.62) * 0.72));
+  color: rgba(255, 255, 255, calc(var(--aod-opacity, 0.42) * 0.72));
 }
 
 .aod-timer {
@@ -2202,7 +2259,7 @@ html.is-aod-active .app {
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
   font-feature-settings: 'tnum' 1;
-  color: rgba(255, 255, 255, var(--aod-opacity, 0.62));
+  color: rgba(255, 255, 255, var(--aod-opacity, 0.42));
 }
 
 .aod-progress-track {
@@ -2210,7 +2267,7 @@ html.is-aod-active .app {
   height: 2px;
   margin-top: 4px;
   border-radius: var(--radius-pill);
-  background-color: rgba(255, 255, 255, calc(var(--aod-opacity, 0.62) * 0.2));
+  background-color: rgba(255, 255, 255, calc(var(--aod-opacity, 0.42) * 0.2));
   overflow: hidden;
 }
 
@@ -2218,19 +2275,19 @@ html.is-aod-active .app {
   height: 100%;
   width: 0%;
   background-color: var(--phase-color);
-  opacity: calc(var(--aod-opacity, 0.62) * 0.84);
+  opacity: calc(var(--aod-opacity, 0.42) * 0.84);
 }
 
 .aod-status-pill {
   margin-top: 4px;
   padding: 4px 12px;
   border-radius: var(--radius-pill);
-  border: 1px solid rgba(255, 255, 255, calc(var(--aod-opacity, 0.62) * 0.28));
+  border: 1px solid rgba(255, 255, 255, calc(var(--aod-opacity, 0.42) * 0.28));
   font-size: 0.72rem;
   font-weight: 500;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, calc(var(--aod-opacity, 0.62) * 0.74));
+  color: rgba(255, 255, 255, calc(var(--aod-opacity, 0.42) * 0.74));
 }
 
 .aod-hint {
@@ -2243,7 +2300,7 @@ html.is-aod-active .app {
   font-size: 0.74rem;
   font-weight: 400;
   letter-spacing: 0.05em;
-  color: rgba(255, 255, 255, calc(var(--aod-opacity, 0.62) * 0.42));
+  color: rgba(255, 255, 255, calc(var(--aod-opacity, 0.42) * 0.42));
   pointer-events: none;
 }
 

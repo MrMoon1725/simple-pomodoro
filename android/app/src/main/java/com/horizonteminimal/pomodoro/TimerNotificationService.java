@@ -22,6 +22,7 @@ public class TimerNotificationService extends Service {
     static final String EXTRA_IS_RUNNING = "isRunning";
     static final String EXTRA_IS_ALARM_RINGING = "isAlarmRinging";
     static final String EXTRA_SOUND_ENABLED = "soundEnabled";
+    static final String EXTRA_SOUND_PROFILE = "soundProfile";
     static final String EXTRA_REPEAT_ALARM = "repeatAlarm";
     static final String EXTRA_ALARM_REPEAT_COUNT = "alarmRepeatCount";
     static final String EXTRA_SOUND_VOLUME = "soundVolume";
@@ -97,6 +98,7 @@ public class TimerNotificationService extends Service {
     private boolean isRunning = false;
     private boolean isAlarmRinging = false;
     private boolean soundEnabled = true;
+    private String soundProfile = "rhodes";
     private boolean repeatAlarm = false;
     private int alarmRepeatCount = 15;
     private int soundVolume = 85;
@@ -127,6 +129,7 @@ public class TimerNotificationService extends Service {
                         alarmRepeatCount,
                         shouldPlaySound ? soundVolume : 0,
                         alarmHapticsEnabled,
+                        soundProfile,
                         completionKey,
                         () -> {
                             clearAlarmState();
@@ -321,6 +324,8 @@ public class TimerNotificationService extends Service {
             ? (providedEnd > 0L ? providedEnd : System.currentTimeMillis() + remainingMs)
             : 0L;
         soundEnabled = intent.getBooleanExtra(EXTRA_SOUND_ENABLED, true);
+        String nextProfile = intent.getStringExtra(EXTRA_SOUND_PROFILE);
+        soundProfile = (nextProfile == null || nextProfile.isEmpty()) ? "rhodes" : nextProfile;
         repeatAlarm = intent.getBooleanExtra(EXTRA_REPEAT_ALARM, false);
         alarmRepeatCount = Math.max(2, Math.min(60, intent.getIntExtra(EXTRA_ALARM_REPEAT_COUNT, 15)));
         soundVolume = Math.max(0, Math.min(100, intent.getIntExtra(EXTRA_SOUND_VOLUME, 85)));

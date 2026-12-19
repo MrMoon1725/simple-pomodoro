@@ -12,6 +12,7 @@ import {
   playPhaseTransitionSound,
   playResetSound,
   playStartSound,
+  setSoundProfile,
   setSoundVolume,
   stopAlarmAudio,
   unlockAudio,
@@ -39,6 +40,7 @@ import {
   type PhaseType,
   type PomodoroSettings,
   type PomodoroSnapshot,
+  type SoundProfileId,
 } from './pomodoro';
 import {
   buildDiagnosticReport,
@@ -75,7 +77,7 @@ import {
   type TimerNotificationPayload,
 } from './platform';
 
-const APP_VERSION = '2.6.0';
+const APP_VERSION = '2.7.0';
 initLogger(APP_VERSION, getPlatformName());
 
 function getEl<T extends HTMLElement | SVGElement>(id: string): T {
@@ -160,6 +162,10 @@ const toggleSound = getEl<HTMLButtonElement>('toggle-sound');
 const volumeRow = getEl<HTMLElement>('volume-row');
 const inputVolume = getEl<HTMLInputElement>('input-volume');
 const volumeValue = getEl<HTMLElement>('volume-value');
+const soundProfileRow = getEl<HTMLElement>('sound-profile-row');
+const soundProfileButtons = Array.from(
+  document.querySelectorAll<HTMLButtonElement>('.sound-profile-pill'),
+);
 const toggleRepeatAlarm = getEl<HTMLButtonElement>('toggle-repeat-alarm');
 const repeatAlarmHint = getEl<HTMLElement>('repeat-alarm-hint');
 const repeatCountRow = getEl<HTMLElement>('repeat-count-row');
@@ -210,6 +216,7 @@ let aodPauseReleaseTimer: number | null = null;
 let aodPausedKeepScreenOn = true;
 let aodNextShiftDueMs = 0;
 let aodLockTransitionUntil = 0;
+let aodWakeGuardUntil = 0;
 let aodPreviewTimer: number | null = null;
 let aodShiftStep = 0;
 let lastAodRenderedKey = '';
@@ -534,6 +541,7 @@ function buildTimerNotificationPayload(
     isAlarmRinging,
     progress: snap.progress,
     soundEnabled: settings.soundEnabled,
+    soundProfile: settings.soundProfile,
     repeatAlarm: settings.repeatAlarm,
     alarmRepeatCount: settings.alarmRepeatCount,
     soundVolume: settings.soundVolume,
@@ -552,7 +560,7 @@ function syncNotification(snap: PomodoroSnapshot, formatted: string, force = fal
   const isAtStart = !snap.isRunning && snap.remainingMs >= snap.totalMs - 250;
 
   if (isElectron()) {
-    const key = `${snap.stepIndex}|${formatted}|${snap.isRunning}|${isAtStart}|${isAlarmRinging}|${settings.notificationsEnabled}|${settings.soundEnabled}|${settings.autoAdvance}`;
+    const key = `${snap.stepIndex}|${formatted}|${snap.isRunning}|${isAtStart}|${isAlarmRinging}|${settings.notificationsEnabled}|${settings.soundEnabled}|${settings.soundProfile}|${settings.autoAdvance}`;
     if (force || key !== lastElectronSyncKey) {
       lastElectronSyncKey = key;
       syncTimerNotification(buildTimerNotificationPayload(snap, formatted));
@@ -564,7 +572,7 @@ function syncNotification(snap: PomodoroSnapshot, formatted: string, force = fal
     const timeToken = snap.isRunning
       ? String(snap.endTimestamp ?? '')
       : String(Math.ceil(snap.remainingMs / 1000));
-    const key = `${snap.stepIndex}|${snap.isRunning}|${isAtStart}|${isAlarmRinging}|${timeToken}|${settings.notificationsEnabled}|${settings.soundEnabled}|${settings.repeatAlarm}|${settings.alarmRepeatCount}|${settings.soundVolume}|${settings.alarmHapticsEnabled}|${settings.autoAdvance}`;
+    const key = `${snap.stepIndex}|${snap.isRunning}|${isAtStart}|${isAlarmRinging}|${timeToken}|${settings.notificationsEnabled}|${settings.soundEnabled}|${settings.soundProfile}|${settings.repeatAlarm}|${settings.alarmRepeatCount}|${settings.soundVolume}|${settings.alarmHapticsEnabled}|${settings.autoAdvance}`;
     if (force || key !== lastNativeSyncKey) {
       lastNativeSyncKey = key;
       syncTimerNotification(buildTimerNotificationPayload(snap, formatted));
@@ -743,6 +751,12 @@ function renderSettingsControls(settings: PomodoroSettings): void {
   volumeValue.textContent = `${settings.soundVolume}%`;
   inputVolume.style.setProperty('--volume-pct', `${settings.soundVolume}%`);
   volumeRow.classList.toggle('is-muted', !settings.soundEnabled || settings.soundVolume === 0);
+  soundProfileRow.classList.toggle('is-muted', !settings.soundEnabled || settings.soundVolume === 0);
+  for (const btn of soundProfileButtons) {
+    const active = btn.dataset.soundProfile === settings.soundProfile;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  }
 
   for (const btn of presetButtons) {
     const f = Number(btn.dataset.focus);
@@ -761,6 +775,7 @@ function applySettings(partial: Partial<PomodoroSettings>): void {
   const updated = engine.updateSettings(partial);
   saveSettings(updated);
   setSoundVolume(updated.soundVolume);
+  setSoundProfile(updated.soundProfile);
   setNativeAlarmVolume(updated.soundVolume);
   syncNativeAodConfig({
     enabled: updated.aodEnabled,
@@ -1107,6 +1122,7 @@ function syncFrame(): void {
           maxRepeats: settings.alarmRepeatCount,
           volume: shouldSound ? settings.soundVolume : 0,
           vibrate: shouldVibrate,
+          soundProfile: settings.soundProfile,
           completionKey,
         });
         if (settings.repeatAlarm) {
@@ -1615,6 +1631,32 @@ inputVolume.addEventListener('change', () => {
   }
 });
 
+for (const btn of soundProfileButtons) {
+  btn.addEventListener('click', () => {
+    const raw = btn.dataset.soundProfile;
+    if (
+      raw !== 'rhodes' &&
+      raw !== 'bowl' &&
+      raw !== 'marimba' &&
+      raw !== 'minimal' &&
+      raw !== 'stone'
+    ) {
+      return;
+    }
+    const id = raw as SoundProfileId;
+    unlockAudio();
+    hapticTap(engine.getSettings().hapticsEnabled);
+    const current = engine.getSettings();
+    applySettings({
+      soundProfile: id,
+      ...(!current.soundEnabled ? { soundEnabled: true } : {}),
+    });
+    if (engine.getSettings().soundVolume > 0) {
+      playStartSound();
+    }
+  });
+}
+
 toggleRepeatAlarm.addEventListener('click', () => {
   hapticTap(engine.getSettings().hapticsEnabled);
   const nextVal = !engine.getSettings().repeatAlarm;
@@ -1702,22 +1744,21 @@ orbStage.addEventListener('dblclick', () => {
   }
 });
 
-aodOverlay.addEventListener('pointerdown', (event) => {
+function handleAodTapExit(event: Event): void {
   if (!isAodActive) {
     return;
   }
-  event.preventDefault();
+  aodWakeGuardUntil = Date.now() + 450;
   event.stopPropagation();
-});
-
-aodOverlay.addEventListener('click', (event) => {
-  if (!isAodActive) {
-    return;
+  if (event.cancelable) {
+    event.preventDefault();
   }
-  event.preventDefault();
-  event.stopPropagation();
   exitAodMode();
-});
+}
+
+aodOverlay.addEventListener('pointerdown', handleAodTapExit);
+aodOverlay.addEventListener('touchstart', handleAodTapExit, { passive: false });
+aodOverlay.addEventListener('click', handleAodTapExit);
 
 function showDiagnosticsStatus(message: string): void {
   if (diagnosticsStatusTimer !== null) {
@@ -1755,6 +1796,7 @@ async function buildCurrentDiagnosticReport(): Promise<string> {
       autoAdvance: settings.autoAdvance,
       soundEnabled: settings.soundEnabled,
       soundVolume: settings.soundVolume,
+      soundProfile: settings.soundProfile,
       repeatAlarm: settings.repeatAlarm,
       alarmRepeatCount: settings.alarmRepeatCount,
       notificationsEnabled: settings.notificationsEnabled,
@@ -1825,16 +1867,33 @@ btnCopyLogs.addEventListener('click', async () => {
   }
 });
 
-// Actividad global para reiniciar o cancelar la espera Always-On
+// Captura global para salir de AOD al tocar cualquier píxel y bloquear clics fantasma debajo
 document.addEventListener(
   'pointerdown',
-  () => {
-    if (!isAodActive) {
-      scheduleAodIdleCheck();
+  (event) => {
+    if (isAodActive) {
+      handleAodTapExit(event);
+      return;
     }
+    scheduleAodIdleCheck();
   },
-  { passive: true },
+  { capture: true },
 );
+
+for (const guardEvent of ['click', 'pointerup', 'touchend'] as const) {
+  document.addEventListener(
+    guardEvent,
+    (event) => {
+      if (Date.now() < aodWakeGuardUntil) {
+        event.stopPropagation();
+        if (event.cancelable) {
+          event.preventDefault();
+        }
+      }
+    },
+    { capture: true, passive: false },
+  );
+}
 
 document.addEventListener(
   'wheel',
@@ -1975,6 +2034,7 @@ async function bootstrap(): Promise<void> {
 
   const initialSettings = engine.getSettings();
   setSoundVolume(initialSettings.soundVolume);
+  setSoundProfile(initialSettings.soundProfile);
   syncNativeAodConfig({
     enabled: initialSettings.aodEnabled,
     lockScreenAod: initialSettings.aodOnLockEnabled,

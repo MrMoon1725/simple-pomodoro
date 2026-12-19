@@ -1,6 +1,7 @@
 export type PhaseType = 'focus' | 'shortBreak' | 'longBreak';
 export type SegmentState = 'completed' | 'active' | 'pending';
 export type AodTimeoutSeconds = 15 | 30 | 60;
+export type SoundProfileId = 'rhodes' | 'bowl' | 'marimba' | 'minimal' | 'stone';
 
 export interface CycleStep {
   readonly index: number;
@@ -17,6 +18,7 @@ export interface PomodoroSettings {
   autoAdvance: boolean;
   soundEnabled: boolean;
   soundVolume: number;
+  soundProfile: SoundProfileId;
   repeatAlarm: boolean;
   alarmRepeatCount: number;
   notificationsEnabled: boolean;
@@ -73,6 +75,7 @@ export const DEFAULT_SETTINGS: Readonly<PomodoroSettings> = {
   autoAdvance: false,
   soundEnabled: true,
   soundVolume: 85,
+  soundProfile: 'rhodes',
   repeatAlarm: false,
   alarmRepeatCount: 15,
   notificationsEnabled: true,
@@ -182,6 +185,14 @@ export function sanitizeSettings(raw: Partial<PomodoroSettings> | null | undefin
       100,
       DEFAULT_SETTINGS.soundVolume,
     ),
+    soundProfile:
+      raw?.soundProfile === 'rhodes' ||
+      raw?.soundProfile === 'bowl' ||
+      raw?.soundProfile === 'marimba' ||
+      raw?.soundProfile === 'minimal' ||
+      raw?.soundProfile === 'stone'
+        ? raw.soundProfile
+        : DEFAULT_SETTINGS.soundProfile,
     repeatAlarm:
       typeof raw?.repeatAlarm === 'boolean' ? raw.repeatAlarm : DEFAULT_SETTINGS.repeatAlarm,
     alarmRepeatCount: clampDuration(

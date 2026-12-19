@@ -1,7 +1,7 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 import { StatusBar, Style } from '@capacitor/status-bar';
-import type { PhaseType } from './pomodoro';
+import type { PhaseType, SoundProfileId } from './pomodoro';
 
 export type TimerRemoteAction = 'toggle' | 'next' | 'reset' | 'stopAlarm';
 
@@ -17,6 +17,7 @@ export interface TimerNotificationPayload {
   isAlarmRinging: boolean;
   progress: number;
   soundEnabled: boolean;
+  soundProfile: SoundProfileId;
   repeatAlarm: boolean;
   alarmRepeatCount: number;
   soundVolume: number;
@@ -83,6 +84,7 @@ interface TimerNotificationCapacitorPlugin {
     maxRepeats: number;
     volume: number;
     vibrate: boolean;
+    soundProfile: SoundProfileId;
     completionKey: string;
   }) => Promise<void>;
   stopAlarm: () => Promise<void>;
@@ -343,6 +345,7 @@ export function playNativeAlarm(options: {
   maxRepeats: number;
   volume: number;
   vibrate: boolean;
+  soundProfile: SoundProfileId;
   completionKey: string;
 }): void {
   if (!isCapacitorNative()) {

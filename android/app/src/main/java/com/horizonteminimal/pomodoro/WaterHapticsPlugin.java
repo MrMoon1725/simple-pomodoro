@@ -55,10 +55,11 @@ public class WaterHapticsPlugin extends Plugin {
             }
 
             long now = SystemClock.elapsedRealtime();
+            float brightnessThreshold = smoothedBrightness < 0.06f ? 0.003f : 0.015f;
             boolean shouldApplyBrightness =
                 lastAppliedBrightness < 0f
-                    || (Math.abs(smoothedBrightness - lastAppliedBrightness) >= 0.015f
-                        && now - lastBrightnessApplyMs >= 450L);
+                    || (Math.abs(smoothedBrightness - lastAppliedBrightness) >= brightnessThreshold
+                        && now - lastBrightnessApplyMs >= 400L);
 
             if (shouldApplyBrightness) {
                 lastAppliedBrightness = smoothedBrightness;
@@ -83,7 +84,7 @@ public class WaterHapticsPlugin extends Plugin {
             }
 
             float opacity = mapLuxToTextOpacity(lux);
-            if (lastEmittedOpacity < 0f || Math.abs(opacity - lastEmittedOpacity) >= 0.05f) {
+            if (lastEmittedOpacity < 0f || Math.abs(opacity - lastEmittedOpacity) >= 0.025f) {
                 lastEmittedOpacity = opacity;
                 JSObject payload = new JSObject();
                 payload.put("type", "light");
@@ -107,14 +108,14 @@ public class WaterHapticsPlugin extends Plugin {
 
     private static float mapLuxToAodBrightness(float lux) {
         double norm = luxToNormalized(lux);
-        float b = (float) (0.02 + Math.pow(norm, 2.15) * 0.86);
-        return Math.max(0.02f, Math.min(0.88f, b));
+        float b = (float) (0.003 + Math.pow(norm, 3.0) * 0.877);
+        return Math.max(0.003f, Math.min(0.88f, b));
     }
 
     private static float mapLuxToTextOpacity(float lux) {
         double norm = luxToNormalized(lux);
-        float op = (float) (0.46 + Math.pow(norm, 1.35) * 0.49);
-        return Math.max(0.46f, Math.min(0.95f, op));
+        float op = (float) (0.18 + Math.pow(norm, 1.55) * 0.78);
+        return Math.max(0.18f, Math.min(0.96f, op));
     }
 
     static void notifyLockAodTrigger(String type) {
@@ -822,7 +823,7 @@ public class WaterHapticsPlugin extends Plugin {
                 WindowManager.LayoutParams lp = window.getAttributes();
                 if (active) {
                     lp.screenBrightness = hasLightSensor
-                        ? 0.10f
+                        ? 0.025f
                         : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
                     lp.preferredRefreshRate = 1.0f;
                 } else {

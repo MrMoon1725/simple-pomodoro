@@ -122,6 +122,7 @@ public class TimerNotificationPlugin extends Plugin {
         Double endDouble = call.getDouble("endTimestamp");
         long endTimestamp = endDouble != null ? Math.round(endDouble) : 0L;
         boolean soundEnabled = Boolean.TRUE.equals(call.getBoolean("soundEnabled", true));
+        String soundProfile = call.getString("soundProfile", "rhodes");
         boolean repeatAlarm = Boolean.TRUE.equals(call.getBoolean("repeatAlarm", false));
         int alarmRepeatCount = Math.max(2, Math.min(60, (int) Math.round(call.getDouble("alarmRepeatCount", 15.0))));
         int soundVolume = Math.max(0, Math.min(100, (int) Math.round(call.getDouble("soundVolume", 85.0))));
@@ -160,6 +161,7 @@ public class TimerNotificationPlugin extends Plugin {
         serviceIntent.putExtra(TimerNotificationService.EXTRA_IS_RUNNING, isRunning);
         serviceIntent.putExtra(TimerNotificationService.EXTRA_IS_ALARM_RINGING, isAlarmRinging);
         serviceIntent.putExtra(TimerNotificationService.EXTRA_SOUND_ENABLED, soundEnabled);
+        serviceIntent.putExtra(TimerNotificationService.EXTRA_SOUND_PROFILE, soundProfile);
         serviceIntent.putExtra(TimerNotificationService.EXTRA_REPEAT_ALARM, repeatAlarm);
         serviceIntent.putExtra(TimerNotificationService.EXTRA_ALARM_REPEAT_COUNT, alarmRepeatCount);
         serviceIntent.putExtra(TimerNotificationService.EXTRA_SOUND_VOLUME, soundVolume);
@@ -188,6 +190,7 @@ public class TimerNotificationPlugin extends Plugin {
         int maxRepeats = Math.max(1, Math.min(60, (int) Math.round(call.getDouble("maxRepeats", 15.0))));
         int volume = Math.max(0, Math.min(100, (int) Math.round(call.getDouble("volume", 85.0))));
         boolean vibrate = Boolean.TRUE.equals(call.getBoolean("vibrate", false));
+        String soundProfile = call.getString("soundProfile", "rhodes");
         String completionKey = call.getString("completionKey", "");
         NativeAlarmPlayer.play(
             getContext(),
@@ -195,6 +198,7 @@ public class TimerNotificationPlugin extends Plugin {
             maxRepeats,
             volume,
             vibrate,
+            soundProfile,
             completionKey,
             () -> dispatchAction("stopAlarm")
         );

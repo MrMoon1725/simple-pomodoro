@@ -21,6 +21,7 @@ final class NativeAlarmPlayer {
     private static boolean repeating = false;
     private static float volumeGain = 0.85f;
     private static boolean vibrateEnabled = false;
+    private static String activeSoundProfile = "rhodes";
     private static Context lastAppContext = null;
     private static String lastCompletionKey = "";
     private static long lastPlayTimeMs = 0L;
@@ -28,12 +29,29 @@ final class NativeAlarmPlayer {
 
     private NativeAlarmPlayer() {}
 
+    private static int resolveAlarmRawRes(String profile) {
+        if ("bowl".equals(profile)) {
+            return R.raw.alarm_bowl;
+        }
+        if ("marimba".equals(profile)) {
+            return R.raw.alarm_marimba;
+        }
+        if ("minimal".equals(profile)) {
+            return R.raw.alarm_minimal;
+        }
+        if ("stone".equals(profile)) {
+            return R.raw.alarm_stone;
+        }
+        return R.raw.alarm_horizonte;
+    }
+
     static void play(
         Context context,
         boolean repeat,
         int requestedMaxRepeats,
         int volumePercent,
         boolean vibrate,
+        String soundProfile,
         String completionKey,
         Runnable onFinished
     ) {
@@ -44,6 +62,7 @@ final class NativeAlarmPlayer {
         }
 
         final String safeKey = completionKey == null ? "" : completionKey;
+        final String safeProfile = (soundProfile == null || soundProfile.isEmpty()) ? "rhodes" : soundProfile;
         synchronized (LOCK) {
             long now = System.currentTimeMillis();
             if (!safeKey.isEmpty() && safeKey.equals(lastCompletionKey)) {
@@ -60,6 +79,7 @@ final class NativeAlarmPlayer {
             lastPlayTimeMs = now;
             volumeGain = vol;
             vibrateEnabled = vibrate;
+            activeSoundProfile = safeProfile;
             repeating = repeat;
             maxRepeats = Math.max(1, Math.min(60, requestedMaxRepeats));
             playCount = 1;
@@ -87,7 +107,7 @@ final class NativeAlarmPlayer {
         AssetFileDescriptor afd = null;
         MediaPlayer mp = null;
         try {
-            afd = appContext.getResources().openRawResourceFd(R.raw.alarm_horizonte);
+            afd = appContext.getResources().openRawResourceFd(resolveAlarmRawRes(activeSoundProfile));
             if (afd == null) {
                 return;
             }
