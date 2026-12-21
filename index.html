@@ -13,11 +13,43 @@
     />
     <title>Simple Pomodoro</title>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-    <script type="module" crossorigin src="./assets/index-FpL5Z8-s.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-Cz8Dmlfu.css">
+    <script type="module" crossorigin src="./assets/index-CTaI_ph8.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-Bx7o_IIO.css">
   </head>
   <body>
     <div id="app" class="app">
+      <div id="ambient-tide" class="ambient-tide" aria-hidden="true">
+        <div class="tide-horizon-glow"></div>
+        <div class="tide-wave-stack">
+          <svg class="tide-wave tide-wave-back" viewBox="0 0 1440 420" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="tideGradBack" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="var(--tide-crest)" stop-opacity="0.72" />
+                <stop offset="38%" stop-color="var(--tide-mid)" stop-opacity="0.62" />
+                <stop offset="100%" stop-color="var(--tide-deep)" stop-opacity="0.92" />
+              </linearGradient>
+            </defs>
+            <path
+              fill="url(#tideGradBack)"
+              d="M0,150 C180,82 360,210 540,148 C720,86 900,214 1080,148 C1260,82 1350,180 1440,150 L1440,420 L0,420 Z"
+            />
+          </svg>
+          <svg class="tide-wave tide-wave-front" viewBox="0 0 1440 420" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="tideGradFront" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="var(--tide-crest)" stop-opacity="0.88" />
+                <stop offset="44%" stop-color="var(--tide-mid)" stop-opacity="0.58" />
+                <stop offset="100%" stop-color="var(--tide-deep)" stop-opacity="0.96" />
+              </linearGradient>
+            </defs>
+            <path
+              fill="url(#tideGradFront)"
+              d="M0,185 C200,248 400,118 600,182 C800,246 1000,122 1200,184 C1320,220 1390,170 1440,185 L1440,420 L0,420 Z"
+            />
+          </svg>
+        </div>
+      </div>
+
       <header class="top-bar">
         <h1 class="brand-mark">Simple Pomodoro</h1>
         <nav class="top-actions" aria-label="Acciones rápidas">
@@ -370,8 +402,8 @@
             <svg
               class="cycle-reset-icon"
               viewBox="0 0 24 24"
-              width="18"
-              height="18"
+              width="30"
+              height="30"
               fill="none"
               stroke="currentColor"
               stroke-width="2.3"
@@ -383,7 +415,6 @@
               <path d="M13 6l-6 6 6 6" />
               <path d="M20 6l-6 6 6 6" />
             </svg>
-            <span class="cycle-reset-label">Reiniciar ciclo</span>
           </button>
         </footer>
       </main>
@@ -892,13 +923,33 @@
             data-settings-panel="system"
             hidden
           >
+            <section class="settings-card" aria-label="Control por gestos">
+              <p class="group-label">Control por gestos</p>
+              <div class="toggle-row">
+                <div class="toggle-text-col">
+                  <span id="label-gesture-only" class="toggle-label">Modo solo gestos</span>
+                  <span class="toggle-hint">Oculta los botones. Toca para pausar, desliza para avanzar, mantén 1 s para reiniciar</span>
+                </div>
+                <button
+                  id="toggle-gesture-only"
+                  class="switch"
+                  type="button"
+                  role="switch"
+                  aria-checked="false"
+                  aria-labelledby="label-gesture-only"
+                >
+                  <span class="switch-thumb" aria-hidden="true"></span>
+                </button>
+              </div>
+            </section>
+
             <section class="settings-card aod-settings-card" aria-label="Pantalla Always-On (OLED)">
               <p class="group-label">Pantalla Always-On (OLED)</p>
 
               <div class="toggle-row">
                 <div class="toggle-text-col">
-                  <span id="label-aod" class="toggle-label">Always-On automático</span>
-                  <span class="toggle-hint">Negro puro OLED, brillo automático y anti-quemado</span>
+                  <span id="label-aod" class="toggle-label">Always-On Display</span>
+                  <span class="toggle-hint">Desactívalo para deshabilitar por completo el modo Always-On</span>
                 </div>
                 <button
                   id="toggle-aod"
@@ -1054,7 +1105,7 @@
               <p class="group-label">Acerca de</p>
               <div class="about-row">
                 <span>Simple Pomodoro</span>
-                <span class="about-version">v2.7.2</span>
+                <span class="about-version">v3.0.1</span>
               </div>
             </section>
           </div>
