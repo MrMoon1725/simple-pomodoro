@@ -79,7 +79,7 @@ import {
   type TimerNotificationPayload,
 } from './platform';
 
-const APP_VERSION = '3.0.3';
+const APP_VERSION = '3.0.4';
 initLogger(APP_VERSION, getPlatformName());
 
 function getEl<T extends HTMLElement | SVGElement>(id: string): T {

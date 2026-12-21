@@ -4,124 +4,26 @@
     android:layout_height="wrap_content"
     android:orientation="vertical">
 
-    <LinearLayout
-        android:layout_width="match_parent"
+    <TextView
+        android:id="@+id/notif_phase_label"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:singleLine="true"
+        android:text="ENFOQUE 1/4"
+        android:textAppearance="@style/TextAppearance.Compat.Notification.Info"
+        android:textSize="13sp" />
 
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <TextView
-                android:id="@+id/notif_phase_label"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:singleLine="true"
-                android:text="ENFOQUE 1/4"
-                android:textColor="#A7DFC5"
-                android:textSize="13sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/notif_status_text"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:maxLines="1"
-                android:text="En curso"
-                android:textColor="#DCEFE5"
-                android:textSize="12sp" />
-        </LinearLayout>
-
-        <TextView
-            android:id="@+id/notif_timer_text"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:fontFeatureSettings="tnum"
-            android:maxLines="1"
-            android:text="25:00"
-            android:textColor="#FFFFFF"
-            android:textSize="26sp"
-            android:textStyle="bold" />
-    </LinearLayout>
-
-    <FrameLayout
-        android:layout_width="match_parent"
-        android:layout_height="6dp"
-        android:layout_marginTop="10dp">
-
-        <ProgressBar
-            android:id="@+id/notif_progress_focus"
-            style="?android:attr/progressBarStyleHorizontal"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:max="100"
-            android:progress="0"
-            android:progressDrawable="@drawable/progress_notif_focus" />
-
-        <ProgressBar
-            android:id="@+id/notif_progress_short"
-            style="?android:attr/progressBarStyleHorizontal"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:max="100"
-            android:progress="0"
-            android:progressDrawable="@drawable/progress_notif_short"
-            android:visibility="gone" />
-
-        <ProgressBar
-            android:id="@+id/notif_progress_long"
-            style="?android:attr/progressBarStyleHorizontal"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:max="100"
-            android:progress="0"
-            android:progressDrawable="@drawable/progress_notif_long"
-            android:visibility="gone" />
-    </FrameLayout>
-
-    <LinearLayout
-        android:layout_width="match_parent"
+    <TextView
+        android:id="@+id/notif_timer_text"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <ImageButton
-            android:id="@+id/notif_btn_reset"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:background="@drawable/bg_notif_btn_secondary_focus"
-            android:contentDescription="Reiniciar"
-            android:padding="11dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_notif_reset" />
-
-        <ImageButton
-            android:id="@+id/notif_btn_toggle"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:layout_marginStart="12dp"
-            android:background="@drawable/bg_notif_btn_primary_focus"
-            android:contentDescription="Pausar o reanudar"
-            android:padding="11dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_notif_pause" />
-
-        <ImageButton
-            android:id="@+id/notif_btn_next"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:layout_marginStart="12dp"
-            android:background="@drawable/bg_notif_btn_secondary_focus"
-            android:contentDescription="Siguiente fase"
-            android:padding="11dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_notif_next" />
-    </LinearLayout>
+        android:layout_marginTop="2dp"
+        android:fontFeatureSettings="tnum"
+        android:maxLines="1"
+        android:text="25:00"
+        android:textAppearance="@style/TextAppearance.Compat.Notification.Title"
+        android:textSize="32sp"
+        android:textStyle="bold" />
 </LinearLayout>

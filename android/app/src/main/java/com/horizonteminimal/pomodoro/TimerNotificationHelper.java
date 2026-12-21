@@ -8,8 +8,8 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.graphics.Color;
 import android.os.Build;
+import android.widget.RemoteViews;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
@@ -43,7 +43,7 @@ final class TimerNotificationHelper {
             "Temporizador activo",
             NotificationManager.IMPORTANCE_LOW
         );
-        ongoing.setDescription("Muestra la cuenta regresiva a color de Simple Pomodoro en curso.");
+        ongoing.setDescription("Muestra la cuenta regresiva de Simple Pomodoro en curso.");
         ongoing.setSound(null, null);
         ongoing.enableVibration(false);
         ongoing.setShowBadge(false);
@@ -94,56 +94,6 @@ final class TimerNotificationHelper {
         return String.format(java.util.Locale.ROOT, "%02d:%02d", minutes, seconds);
     }
 
-    static int getPhaseColor(String phase) {
-        if ("shortBreak".equals(phase)) {
-            return Color.parseColor("#361712");
-        }
-        if ("longBreak".equals(phase)) {
-            return Color.parseColor("#221938");
-        }
-        return Color.parseColor("#0F2D21");
-    }
-
-    static int getPhaseSubtleTextColor(String phase) {
-        if ("shortBreak".equals(phase)) {
-            return Color.parseColor("#F6BEB3");
-        }
-        if ("longBreak".equals(phase)) {
-            return Color.parseColor("#D2C5F7");
-        }
-        return Color.parseColor("#A7DFC5");
-    }
-
-    private static int getPrimaryBtnBg(String phase) {
-        if ("shortBreak".equals(phase)) {
-            return R.drawable.bg_notif_btn_primary_short;
-        }
-        if ("longBreak".equals(phase)) {
-            return R.drawable.bg_notif_btn_primary_long;
-        }
-        return R.drawable.bg_notif_btn_primary_focus;
-    }
-
-    private static int getSecondaryBtnBg(String phase) {
-        if ("shortBreak".equals(phase)) {
-            return R.drawable.bg_notif_btn_secondary_short;
-        }
-        if ("longBreak".equals(phase)) {
-            return R.drawable.bg_notif_btn_secondary_long;
-        }
-        return R.drawable.bg_notif_btn_secondary_focus;
-    }
-
-    private static int getWideBtnBg(String phase) {
-        if ("shortBreak".equals(phase)) {
-            return R.drawable.bg_notif_wide_short;
-        }
-        if ("longBreak".equals(phase)) {
-            return R.drawable.bg_notif_wide_long;
-        }
-        return R.drawable.bg_notif_wide_focus;
-    }
-
     private static PendingIntent createOpenAppIntent(Context context) {
         Intent intent = new Intent(context, MainActivity.class);
         intent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -178,39 +128,28 @@ final class TimerNotificationHelper {
 
         long safeTotalMs = Math.max(1000L, totalMs);
         long safeRemainingMs = Math.max(0L, Math.min(safeTotalMs, remainingMs));
-        int totalSec = Math.max(1, (int) Math.round(safeTotalMs / 1000.0));
-        int elapsedSec = Math.max(0, Math.min(totalSec, (int) Math.round((safeTotalMs - safeRemainingMs) / 1000.0)));
         String formatted = formatRemaining(safeRemainingMs);
         String safeLabel = (phaseLabel == null || phaseLabel.isEmpty()) ? "ENFOQUE" : phaseLabel;
-        int phaseColor = getPhaseColor(phase);
-        int labelTextColor = getPhaseSubtleTextColor(phase);
 
         if (isAlarmRinging) {
-            int wideBg = getWideBtnBg(phase);
             PendingIntent stopAlarmIntent = createActionIntent(context, ACTION_STOP_ALARM, 104);
 
-            android.widget.RemoteViews alarmCollapsed = new android.widget.RemoteViews(
+            RemoteViews alarmCollapsed = new RemoteViews(
                 context.getPackageName(),
                 R.layout.notification_alarm_collapsed
             );
             alarmCollapsed.setTextViewText(R.id.notif_phase_label, safeLabel);
-            alarmCollapsed.setTextColor(R.id.notif_phase_label, labelTextColor);
-            alarmCollapsed.setInt(R.id.notif_btn_stop_alarm, "setBackgroundResource", wideBg);
             alarmCollapsed.setOnClickPendingIntent(R.id.notif_btn_stop_alarm, stopAlarmIntent);
 
-            android.widget.RemoteViews alarmExpanded = new android.widget.RemoteViews(
+            RemoteViews alarmExpanded = new RemoteViews(
                 context.getPackageName(),
                 R.layout.notification_alarm_expanded
             );
             alarmExpanded.setTextViewText(R.id.notif_phase_label, safeLabel);
-            alarmExpanded.setTextColor(R.id.notif_phase_label, labelTextColor);
-            alarmExpanded.setInt(R.id.notif_btn_stop_alarm, "setBackgroundResource", wideBg);
             alarmExpanded.setOnClickPendingIntent(R.id.notif_btn_stop_alarm, stopAlarmIntent);
 
             return new NotificationCompat.Builder(context, CHANNEL_ONGOING)
                 .setSmallIcon(R.drawable.ic_stat_timer)
-                .setColor(phaseColor)
-                .setColorized(true)
                 .setCategory(NotificationCompat.CATEGORY_ALARM)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -228,73 +167,24 @@ final class TimerNotificationHelper {
                 .build();
         }
 
-        int primaryBg = getPrimaryBtnBg(phase);
-        int secondaryBg = getSecondaryBtnBg(phase);
+        String displayLabel = isRunning ? safeLabel : safeLabel + " · Pausado";
 
-        PendingIntent toggleIntent = createActionIntent(context, ACTION_TOGGLE, 101);
-        PendingIntent nextIntent = createActionIntent(context, ACTION_NEXT, 102);
-        PendingIntent resetIntent = createActionIntent(context, ACTION_RESET, 103);
-
-        android.widget.RemoteViews collapsed = new android.widget.RemoteViews(
+        RemoteViews collapsed = new RemoteViews(
             context.getPackageName(),
             R.layout.notification_timer_collapsed
         );
-        collapsed.setTextViewText(R.id.notif_phase_label, safeLabel);
-        collapsed.setTextColor(R.id.notif_phase_label, labelTextColor);
+        collapsed.setTextViewText(R.id.notif_phase_label, displayLabel);
         collapsed.setTextViewText(R.id.notif_timer_text, formatted);
-        collapsed.setInt(R.id.notif_btn_toggle, "setBackgroundResource", primaryBg);
-        collapsed.setImageViewResource(
-            R.id.notif_btn_toggle,
-            isRunning ? R.drawable.ic_notif_pause : R.drawable.ic_notif_play
-        );
-        collapsed.setOnClickPendingIntent(R.id.notif_btn_toggle, toggleIntent);
 
-        collapsed.setInt(R.id.notif_btn_secondary, "setBackgroundResource", secondaryBg);
-        collapsed.setImageViewResource(
-            R.id.notif_btn_secondary,
-            isRunning ? R.drawable.ic_notif_next : R.drawable.ic_notif_reset
-        );
-        collapsed.setOnClickPendingIntent(
-            R.id.notif_btn_secondary,
-            isRunning ? nextIntent : resetIntent
-        );
-
-        android.widget.RemoteViews expanded = new android.widget.RemoteViews(
+        RemoteViews expanded = new RemoteViews(
             context.getPackageName(),
             R.layout.notification_timer_expanded
         );
-        expanded.setTextViewText(R.id.notif_phase_label, safeLabel);
-        expanded.setTextColor(R.id.notif_phase_label, labelTextColor);
-        expanded.setTextViewText(R.id.notif_status_text, isRunning ? "En curso" : "Pausado");
+        expanded.setTextViewText(R.id.notif_phase_label, displayLabel);
         expanded.setTextViewText(R.id.notif_timer_text, formatted);
-
-        boolean isShort = "shortBreak".equals(phase);
-        boolean isLong = "longBreak".equals(phase);
-        boolean isFocus = !isShort && !isLong;
-        expanded.setViewVisibility(R.id.notif_progress_focus, isFocus ? android.view.View.VISIBLE : android.view.View.GONE);
-        expanded.setViewVisibility(R.id.notif_progress_short, isShort ? android.view.View.VISIBLE : android.view.View.GONE);
-        expanded.setViewVisibility(R.id.notif_progress_long, isLong ? android.view.View.VISIBLE : android.view.View.GONE);
-        expanded.setProgressBar(R.id.notif_progress_focus, totalSec, elapsedSec, false);
-        expanded.setProgressBar(R.id.notif_progress_short, totalSec, elapsedSec, false);
-        expanded.setProgressBar(R.id.notif_progress_long, totalSec, elapsedSec, false);
-
-        expanded.setInt(R.id.notif_btn_reset, "setBackgroundResource", secondaryBg);
-        expanded.setOnClickPendingIntent(R.id.notif_btn_reset, resetIntent);
-
-        expanded.setInt(R.id.notif_btn_toggle, "setBackgroundResource", primaryBg);
-        expanded.setImageViewResource(
-            R.id.notif_btn_toggle,
-            isRunning ? R.drawable.ic_notif_pause : R.drawable.ic_notif_play
-        );
-        expanded.setOnClickPendingIntent(R.id.notif_btn_toggle, toggleIntent);
-
-        expanded.setInt(R.id.notif_btn_next, "setBackgroundResource", secondaryBg);
-        expanded.setOnClickPendingIntent(R.id.notif_btn_next, nextIntent);
 
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ONGOING)
             .setSmallIcon(R.drawable.ic_stat_timer)
-            .setColor(phaseColor)
-            .setColorized(true)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -303,8 +193,8 @@ final class TimerNotificationHelper {
             .setOngoing(true)
             .setAutoCancel(false)
             .setContentIntent(createOpenAppIntent(context))
-            .setContentTitle(isRunning ? safeLabel : safeLabel + " · Pausado")
-            .setContentText(formatted + " restantes")
+            .setContentTitle(displayLabel)
+            .setContentText(formatted)
             .setStyle(new NotificationCompat.DecoratedCustomViewStyle())
             .setCustomContentView(collapsed)
             .setCustomBigContentView(expanded)

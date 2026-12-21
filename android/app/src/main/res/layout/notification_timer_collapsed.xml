@@ -2,57 +2,27 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:gravity="center_vertical"
-    android:orientation="horizontal">
+    android:orientation="vertical">
 
-    <LinearLayout
-        android:layout_width="0dp"
+    <TextView
+        android:id="@+id/notif_phase_label"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:orientation="vertical">
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:singleLine="true"
+        android:text="ENFOQUE 1/4"
+        android:textAppearance="@style/TextAppearance.Compat.Notification.Info"
+        android:textSize="12sp" />
 
-        <TextView
-            android:id="@+id/notif_phase_label"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:singleLine="true"
-            android:text="ENFOQUE 1/4"
-            android:textColor="#A7DFC5"
-            android:textSize="12sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/notif_timer_text"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:fontFeatureSettings="tnum"
-            android:maxLines="1"
-            android:text="25:00"
-            android:textColor="#FFFFFF"
-            android:textSize="20sp"
-            android:textStyle="bold" />
-    </LinearLayout>
-
-    <ImageButton
-        android:id="@+id/notif_btn_toggle"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:background="@drawable/bg_notif_btn_primary_focus"
-        android:contentDescription="Pausar o reanudar"
-        android:padding="10dp"
-        android:scaleType="fitCenter"
-        android:src="@drawable/ic_notif_pause" />
-
-    <ImageButton
-        android:id="@+id/notif_btn_secondary"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:layout_marginStart="8dp"
-        android:background="@drawable/bg_notif_btn_secondary_focus"
-        android:contentDescription="Siguiente o reiniciar"
-        android:padding="10dp"
-        android:scaleType="fitCenter"
-        android:src="@drawable/ic_notif_next" />
+    <TextView
+        android:id="@+id/notif_timer_text"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:fontFeatureSettings="tnum"
+        android:maxLines="1"
+        android:text="25:00"
+        android:textAppearance="@style/TextAppearance.Compat.Notification.Title"
+        android:textSize="26sp"
+        android:textStyle="bold" />
 </LinearLayout>
