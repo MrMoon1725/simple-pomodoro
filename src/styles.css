@@ -639,56 +639,6 @@ html.is-electron .icon-btn {
   }
 }
 
-.orb-swipe-hint {
-  position: absolute;
-  bottom: 20%;
-  left: 50%;
-  z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 11px;
-  border-radius: var(--radius-pill);
-  background-color: var(--surface-elevated);
-  border: 1px solid var(--border-control);
-  color: var(--text-secondary);
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  pointer-events: none;
-  opacity: 0;
-  transform: translate3d(-50%, 6px, 0) scale(0.92);
-  transition:
-    opacity 140ms ease,
-    transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1),
-    background-color 140ms ease,
-    border-color 140ms ease,
-    color 140ms ease;
-}
-
-.orb-stage.is-swiping .orb-swipe-hint {
-  opacity: var(--swipe-progress, 0);
-  transform: translate3d(-50%, 0, 0) scale(1);
-}
-
-.orb-stage.is-swipe-ready .orb-swipe-hint {
-  background-color: var(--phase-color);
-  border-color: var(--phase-color);
-  color: var(--text-on-accent);
-  transform: translate3d(-50%, -2px, 0) scale(1.05);
-}
-
-.orb-swipe-icon {
-  width: 13px;
-  height: 13px;
-  flex-shrink: 0;
-}
-
-.orb-stage.is-swipe-prev .orb-swipe-icon {
-  transform: scaleX(-1);
-}
-
 .orb-stage.is-holding .orb-active {
   stroke-width: 11;
 }

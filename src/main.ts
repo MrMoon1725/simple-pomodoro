@@ -78,7 +78,7 @@ import {
   type TimerNotificationPayload,
 } from './platform';
 
-const APP_VERSION = '3.0.0';
+const APP_VERSION = '3.0.1';
 initLogger(APP_VERSION, getPlatformName());
 
 function getEl<T extends HTMLElement | SVGElement>(id: string): T {
@@ -92,7 +92,6 @@ function getEl<T extends HTMLElement | SVGElement>(id: string): T {
 const root = document.documentElement;
 const phasePill = getEl<HTMLElement>('phase-pill');
 const orbStage = getEl<HTMLElement>('orb-stage');
-const orbSwipeLabel = getEl<HTMLElement>('orb-swipe-label');
 const orbTrack = getEl<SVGPathElement>('orb-track');
 const orbActive = getEl<SVGPathElement>('orb-active');
 const timerDisplay = getEl<HTMLElement>('timer-display');
@@ -1934,8 +1933,6 @@ function resetOrbSwipeVisual(): void {
     'is-pressing',
     'is-sink-noop',
     'is-swiping',
-    'is-swipe-ready',
-    'is-swipe-prev',
   );
   orbStage.style.removeProperty('--swipe-x');
   orbStage.style.removeProperty('--swipe-progress');
@@ -2158,21 +2155,17 @@ orbStage.addEventListener('pointermove', (event: PointerEvent) => {
   const absDx = Math.abs(dx);
   if (isPrev && engine.getSnapshot().stepIndex <= 0) {
     const damped = Math.min(20, absDx * 0.22);
-    orbStage.classList.remove('is-swipe-prev', 'is-swipe-ready');
     orbStage.style.setProperty('--swipe-x', `${damped.toFixed(1)}px`);
     orbStage.style.setProperty('--swipe-progress', '0');
     orbSwipeReadyHapticFired = false;
     return;
   }
-  orbStage.classList.toggle('is-swipe-prev', isPrev);
-  orbSwipeLabel.textContent = isPrev ? 'Anterior' : 'Siguiente';
   const sign = isPrev ? 1 : -1;
   const damped = sign * Math.min(ORB_SWIPE_MAX_DRAG_PX, absDx * 0.65);
   const progress = Math.min(1, absDx / ORB_SWIPE_COMMIT_PX);
   orbStage.style.setProperty('--swipe-x', `${damped.toFixed(1)}px`);
   orbStage.style.setProperty('--swipe-progress', progress.toFixed(3));
   const ready = absDx >= ORB_SWIPE_COMMIT_PX;
-  orbStage.classList.toggle('is-swipe-ready', ready);
   if (ready && !orbSwipeReadyHapticFired) {
     orbSwipeReadyHapticFired = true;
     hapticTap(engine.getSettings().hapticsEnabled);

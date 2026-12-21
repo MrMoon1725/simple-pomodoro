@@ -371,11 +371,11 @@ public class WaterHapticsPlugin extends Plugin {
             VibratorEnvelopeEffectInfo info = vibrator.getEnvelopeEffectInfo();
             VibrationEffect effect = new VibrationEffect.BasicEnvelopeBuilder()
                 .setInitialSharpness(0.18f)
-                .addControlPoint(0.34f, 0.22f, clampDuration(18L, info))
-                .addControlPoint(0.74f, 0.82f, clampDuration(28L, info))
-                .addControlPoint(0.14f, 0.50f, clampDuration(26L, info))
-                .addControlPoint(0.26f, 0.65f, clampDuration(18L, info))
-                .addControlPoint(0.0f, 0.30f, clampDuration(34L, info))
+                .addControlPoint(0.56f, 0.22f, clampDuration(22L, info))
+                .addControlPoint(1.00f, 0.82f, clampDuration(34L, info))
+                .addControlPoint(0.24f, 0.50f, clampDuration(24L, info))
+                .addControlPoint(0.48f, 0.65f, clampDuration(22L, info))
+                .addControlPoint(0.0f, 0.30f, clampDuration(38L, info))
                 .build();
             playEffect(vibrator, effect);
             return true;
@@ -392,10 +392,10 @@ public class WaterHapticsPlugin extends Plugin {
             VibratorEnvelopeEffectInfo info = vibrator.getEnvelopeEffectInfo();
             VibrationEffect effect = new VibrationEffect.BasicEnvelopeBuilder()
                 .setInitialSharpness(0.68f)
-                .addControlPoint(0.28f, 0.65f, clampDuration(18L, info))
-                .addControlPoint(0.62f, 0.72f, clampDuration(22L, info))
-                .addControlPoint(0.30f, 0.24f, clampDuration(30L, info))
-                .addControlPoint(0.0f, 0.12f, clampDuration(32L, info))
+                .addControlPoint(0.48f, 0.65f, clampDuration(20L, info))
+                .addControlPoint(0.92f, 0.72f, clampDuration(28L, info))
+                .addControlPoint(0.46f, 0.24f, clampDuration(32L, info))
+                .addControlPoint(0.0f, 0.12f, clampDuration(34L, info))
                 .build();
             playEffect(vibrator, effect);
             return true;
@@ -412,8 +412,8 @@ public class WaterHapticsPlugin extends Plugin {
             VibratorEnvelopeEffectInfo info = vibrator.getEnvelopeEffectInfo();
             VibrationEffect effect = new VibrationEffect.BasicEnvelopeBuilder()
                 .setInitialSharpness(0.60f)
-                .addControlPoint(0.32f, 0.72f, clampDuration(12L, info))
-                .addControlPoint(0.0f, 0.40f, clampDuration(12L, info))
+                .addControlPoint(0.68f, 0.72f, clampDuration(16L, info))
+                .addControlPoint(0.0f, 0.40f, clampDuration(14L, info))
                 .build();
             playEffect(vibrator, effect);
             return true;
@@ -430,9 +430,9 @@ public class WaterHapticsPlugin extends Plugin {
             VibratorEnvelopeEffectInfo info = vibrator.getEnvelopeEffectInfo();
             VibrationEffect effect = new VibrationEffect.BasicEnvelopeBuilder()
                 .setInitialSharpness(0.30f)
-                .addControlPoint(0.34f, 0.35f, clampDuration(16L, info))
-                .addControlPoint(0.52f, 0.72f, clampDuration(22L, info))
-                .addControlPoint(0.0f, 0.30f, clampDuration(24L, info))
+                .addControlPoint(0.58f, 0.35f, clampDuration(20L, info))
+                .addControlPoint(0.92f, 0.72f, clampDuration(28L, info))
+                .addControlPoint(0.0f, 0.30f, clampDuration(26L, info))
                 .build();
             playEffect(vibrator, effect);
             return true;
@@ -449,13 +449,13 @@ public class WaterHapticsPlugin extends Plugin {
             VibratorEnvelopeEffectInfo info = vibrator.getEnvelopeEffectInfo();
             VibrationEffect effect = new VibrationEffect.BasicEnvelopeBuilder()
                 .setInitialSharpness(0.22f)
-                .addControlPoint(0.38f, 0.30f, clampDuration(20L, info))
-                .addControlPoint(0.76f, 0.84f, clampDuration(32L, info))
-                .addControlPoint(0.12f, 0.45f, clampDuration(36L, info))
-                .addControlPoint(0.48f, 0.72f, clampDuration(24L, info))
-                .addControlPoint(0.10f, 0.40f, clampDuration(32L, info))
-                .addControlPoint(0.24f, 0.55f, clampDuration(18L, info))
-                .addControlPoint(0.0f, 0.22f, clampDuration(36L, info))
+                .addControlPoint(0.58f, 0.30f, clampDuration(22L, info))
+                .addControlPoint(1.00f, 0.84f, clampDuration(36L, info))
+                .addControlPoint(0.22f, 0.45f, clampDuration(34L, info))
+                .addControlPoint(0.78f, 0.72f, clampDuration(28L, info))
+                .addControlPoint(0.18f, 0.40f, clampDuration(30L, info))
+                .addControlPoint(0.48f, 0.55f, clampDuration(22L, info))
+                .addControlPoint(0.0f, 0.22f, clampDuration(38L, info))
                 .build();
             playEffect(vibrator, effect);
             return true;
@@ -498,10 +498,10 @@ public class WaterHapticsPlugin extends Plugin {
                 VibrationEffect.Composition.PRIMITIVE_TICK
             )) {
             VibrationEffect effect = VibrationEffect.startComposition()
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.28f, 0)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.60f, 22)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.22f, 42)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.12f, 55)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.52f, 0)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.96f, 22)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.45f, 42)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.26f, 55)
                 .compose();
             playEffect(vibrator, effect);
             call.resolve();
@@ -514,9 +514,9 @@ public class WaterHapticsPlugin extends Plugin {
                 VibrationEffect.Composition.PRIMITIVE_QUICK_RISE
             )) {
             VibrationEffect effect = VibrationEffect.startComposition()
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.25f, 0)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.56f, 24)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.18f, 44)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.48f, 0)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.92f, 24)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.38f, 44)
                 .compose();
             playEffect(vibrator, effect);
             call.resolve();
@@ -526,7 +526,7 @@ public class WaterHapticsPlugin extends Plugin {
         playFallbackWaveform(
             vibrator,
             new long[] { 0, 10, 14, 12, 24, 8 },
-            new int[] { 0, 68, 0, 142, 0, 48 },
+            new int[] { 0, 130, 0, 235, 0, 95 },
             VibrationEffect.EFFECT_CLICK
         );
         call.resolve();
@@ -552,9 +552,9 @@ public class WaterHapticsPlugin extends Plugin {
                 VibrationEffect.Composition.PRIMITIVE_LOW_TICK
             )) {
             VibrationEffect effect = VibrationEffect.startComposition()
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.22f, 0)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_FALL, 0.52f, 28)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.18f, 36)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.46f, 0)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_FALL, 0.88f, 28)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.38f, 36)
                 .compose();
             playEffect(vibrator, effect);
             call.resolve();
@@ -567,8 +567,8 @@ public class WaterHapticsPlugin extends Plugin {
                 VibrationEffect.Composition.PRIMITIVE_QUICK_FALL
             )) {
             VibrationEffect effect = VibrationEffect.startComposition()
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.22f, 0)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_FALL, 0.48f, 28)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.44f, 0)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_FALL, 0.84f, 28)
                 .compose();
             playEffect(vibrator, effect);
             call.resolve();
@@ -578,7 +578,7 @@ public class WaterHapticsPlugin extends Plugin {
         playFallbackWaveform(
             vibrator,
             new long[] { 0, 8, 16, 12, 18, 9 },
-            new int[] { 0, 56, 0, 118, 0, 42 },
+            new int[] { 0, 115, 0, 215, 0, 88 },
             VibrationEffect.EFFECT_TICK
         );
         call.resolve();
@@ -600,7 +600,7 @@ public class WaterHapticsPlugin extends Plugin {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             if (vibrator.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_TICK)) {
                 VibrationEffect effect = VibrationEffect.startComposition()
-                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.30f, 0)
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.68f, 0)
                     .compose();
                 playEffect(vibrator, effect);
                 call.resolve();
@@ -608,7 +608,7 @@ public class WaterHapticsPlugin extends Plugin {
             }
             if (vibrator.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_CLICK)) {
                 VibrationEffect effect = VibrationEffect.startComposition()
-                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.25f, 0)
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.62f, 0)
                     .compose();
                 playEffect(vibrator, effect);
                 call.resolve();
@@ -618,8 +618,8 @@ public class WaterHapticsPlugin extends Plugin {
 
         playFallbackWaveform(
             vibrator,
-            new long[] { 0, 9 },
-            new int[] { 0, 74 },
+            new long[] { 0, 14 },
+            new int[] { 0, 175 },
             VibrationEffect.EFFECT_TICK
         );
         call.resolve();
@@ -644,8 +644,8 @@ public class WaterHapticsPlugin extends Plugin {
                 VibrationEffect.Composition.PRIMITIVE_TICK
             )) {
             VibrationEffect effect = VibrationEffect.startComposition()
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.30f, 0)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.42f, 35)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.56f, 0)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.85f, 35)
                 .compose();
             playEffect(vibrator, effect);
             call.resolve();
@@ -655,8 +655,8 @@ public class WaterHapticsPlugin extends Plugin {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
             && vibrator.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_TICK)) {
             VibrationEffect effect = VibrationEffect.startComposition()
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.28f, 0)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.42f, 35)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.52f, 0)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.82f, 35)
                 .compose();
             playEffect(vibrator, effect);
             call.resolve();
@@ -665,8 +665,8 @@ public class WaterHapticsPlugin extends Plugin {
 
         playFallbackWaveform(
             vibrator,
-            new long[] { 0, 10, 22, 11 },
-            new int[] { 0, 70, 0, 102 },
+            new long[] { 0, 14, 22, 16 },
+            new int[] { 0, 145, 0, 210 },
             VibrationEffect.EFFECT_CLICK
         );
         call.resolve();
@@ -692,10 +692,10 @@ public class WaterHapticsPlugin extends Plugin {
                 VibrationEffect.Composition.PRIMITIVE_TICK
             )) {
             VibrationEffect effect = VibrationEffect.startComposition()
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.35f, 0)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.68f, 24)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.42f, 68)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.20f, 65)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.58f, 0)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 1.00f, 24)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.72f, 68)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.40f, 65)
                 .compose();
             playEffect(vibrator, effect);
             call.resolve();
@@ -708,9 +708,9 @@ public class WaterHapticsPlugin extends Plugin {
                 VibrationEffect.Composition.PRIMITIVE_TICK
             )) {
             VibrationEffect effect = VibrationEffect.startComposition()
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.62f, 0)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.40f, 64)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.22f, 58)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.95f, 0)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.68f, 64)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.42f, 58)
                 .compose();
             playEffect(vibrator, effect);
             call.resolve();
@@ -719,8 +719,8 @@ public class WaterHapticsPlugin extends Plugin {
 
         playFallbackWaveform(
             vibrator,
-            new long[] { 0, 14, 30, 12, 34, 9 },
-            new int[] { 0, 130, 0, 96, 0, 52 },
+            new long[] { 0, 18, 28, 16, 32, 14 },
+            new int[] { 0, 245, 0, 185, 0, 115 },
             VibrationEffect.EFFECT_DOUBLE_CLICK
         );
         call.resolve();
@@ -764,15 +764,15 @@ public class WaterHapticsPlugin extends Plugin {
                 VibrationEffect.Composition.PRIMITIVE_TICK
             )) {
             VibrationEffect effect = VibrationEffect.startComposition()
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.45f, 0)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.90f, 22)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.42f, 40)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.38f, 150)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.72f, 22)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.34f, 38)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.30f, 140)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.55f, 20)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.24f, 36)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.68f, 0)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 1.00f, 22)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.65f, 40)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.58f, 150)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.92f, 22)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.55f, 38)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.48f, 140)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.78f, 20)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.42f, 36)
                 .compose();
             playEffectWithUsage(context, vibrator, effect, usage);
             return;
@@ -784,12 +784,12 @@ public class WaterHapticsPlugin extends Plugin {
                 VibrationEffect.Composition.PRIMITIVE_TICK
             )) {
             VibrationEffect effect = VibrationEffect.startComposition()
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.85f, 0)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.40f, 38)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.65f, 145)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.32f, 36)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.45f, 140)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.22f, 34)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 1.00f, 0)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.62f, 38)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.88f, 145)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.52f, 36)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.72f, 140)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.40f, 34)
                 .compose();
             playEffectWithUsage(context, vibrator, effect, usage);
             return;
@@ -799,7 +799,7 @@ public class WaterHapticsPlugin extends Plugin {
             context,
             vibrator,
             new long[] { 0, 18, 28, 12, 145, 16, 26, 11, 135, 14, 22, 9 },
-            new int[] { 0, 210, 0, 115, 0, 170, 0, 90, 0, 130, 0, 65 },
+            new int[] { 0, 255, 0, 175, 0, 230, 0, 150, 0, 195, 0, 115 },
             VibrationEffect.EFFECT_DOUBLE_CLICK,
             usage
         );
