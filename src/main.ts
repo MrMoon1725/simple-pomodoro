@@ -77,7 +77,7 @@ import {
   type TimerNotificationPayload,
 } from './platform';
 
-const APP_VERSION = '2.9.5';
+const APP_VERSION = '2.9.6';
 initLogger(APP_VERSION, getPlatformName());
 
 function getEl<T extends HTMLElement | SVGElement>(id: string): T {
@@ -1280,11 +1280,14 @@ function handleNextPhase(): void {
   }
 }
 
-function handlePreviousPhase(): void {
+function handlePreviousPhase(): boolean {
+  const beforeSnap = engine.getSnapshot();
+  if (beforeSnap.stepIndex <= 0) {
+    return false;
+  }
   stopRepeatingAlarm();
   unlockAudio();
   const settings = engine.getSettings();
-  const beforeSnap = engine.getSnapshot();
 
   hapticPhaseSwitch(settings.hapticsEnabled);
   engine.previousPhase(Date.now(), beforeSnap.isRunning);
@@ -1304,6 +1307,7 @@ function handlePreviousPhase(): void {
   if (historyDialog.open) {
     renderHistoryDialog();
   }
+  return true;
 }
 
 function isPhaseAtFull(snap = engine.getSnapshot()): boolean {
@@ -2003,8 +2007,7 @@ function finishOrbSwipe(event: PointerEvent, canceled: boolean): void {
     if (dx < 0) {
       handleNextPhase();
       triggerTimerSwipeIn('left');
-    } else {
-      handlePreviousPhase();
+    } else if (handlePreviousPhase()) {
       triggerTimerSwipeIn('right');
     }
   }
@@ -2126,10 +2129,18 @@ orbStage.addEventListener('pointermove', (event: PointerEvent) => {
     }
   }
   const isPrev = dx > 0;
+  const absDx = Math.abs(dx);
+  if (isPrev && engine.getSnapshot().stepIndex <= 0) {
+    const damped = Math.min(20, absDx * 0.22);
+    orbStage.classList.remove('is-swipe-prev', 'is-swipe-ready');
+    orbStage.style.setProperty('--swipe-x', `${damped.toFixed(1)}px`);
+    orbStage.style.setProperty('--swipe-progress', '0');
+    orbSwipeReadyHapticFired = false;
+    return;
+  }
   orbStage.classList.toggle('is-swipe-prev', isPrev);
   orbSwipeLabel.textContent = isPrev ? 'Anterior' : 'Siguiente';
   const sign = isPrev ? 1 : -1;
-  const absDx = Math.abs(dx);
   const damped = sign * Math.min(ORB_SWIPE_MAX_DRAG_PX, absDx * 0.65);
   const progress = Math.min(1, absDx / ORB_SWIPE_COMMIT_PX);
   orbStage.style.setProperty('--swipe-x', `${damped.toFixed(1)}px`);

@@ -394,8 +394,11 @@ export class PomodoroEngine {
     return step;
   }
 
-  public previousPhase(now: number = Date.now(), preserveRunning = false): CycleStep {
-    this.stepIndex = (this.stepIndex - 1 + this.cycleSteps.length) % this.cycleSteps.length;
+  public previousPhase(now: number = Date.now(), preserveRunning = false): CycleStep | null {
+    if (this.stepIndex <= 0) {
+      return null;
+    }
+    this.stepIndex -= 1;
     const step = this.cycleSteps[this.stepIndex];
     this.remainingMs = this.getDurationMs(step.type);
 
