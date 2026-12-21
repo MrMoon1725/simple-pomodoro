@@ -100,7 +100,6 @@ body {
   font-family: var(--font-display);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  transition: background-color 420ms ease;
 }
 
 button,
@@ -114,6 +113,10 @@ button {
 
 [hidden] {
   display: none !important;
+}
+
+dialog:not([open]) {
+  content-visibility: hidden;
 }
 
 :focus-visible {
@@ -164,18 +167,53 @@ html.is-aod-active .ambient-tide {
   right: -20%;
   bottom: -18%;
   height: 76%;
-  background: radial-gradient(
-    ellipse 78% 68% at 50% 96%,
-    var(--tide-crest) 0%,
-    var(--tide-mid) 36%,
-    transparent 74%
-  );
   opacity: 0.56;
   animation: tideGlowIdle 9s ease-in-out infinite alternate;
   transition:
     opacity 640ms ease,
     transform 900ms cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform, opacity;
+}
+
+.tide-glow-layer {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 420ms ease;
+  will-change: opacity;
+}
+
+.tide-glow-focus {
+  background: radial-gradient(
+    ellipse 78% 68% at 50% 96%,
+    rgba(124, 232, 181, 0.54) 0%,
+    rgba(54, 178, 134, 0.42) 36%,
+    transparent 74%
+  );
+}
+
+.tide-glow-short {
+  background: radial-gradient(
+    ellipse 78% 68% at 50% 96%,
+    rgba(255, 136, 114, 0.50) 0%,
+    rgba(235, 96, 74, 0.38) 36%,
+    transparent 74%
+  );
+}
+
+.tide-glow-long {
+  background: radial-gradient(
+    ellipse 78% 68% at 50% 96%,
+    rgba(200, 182, 255, 0.52) 0%,
+    rgba(154, 130, 238, 0.40) 36%,
+    transparent 74%
+  );
+}
+
+html[data-phase='focus'] .tide-glow-focus,
+html[data-phase='shortBreak'] .tide-glow-short,
+html[data-phase='longBreak'] .tide-glow-long {
+  opacity: 1;
 }
 
 html.is-timer-running .tide-horizon-glow {
@@ -295,7 +333,6 @@ html.is-timer-running .tide-wave-front {
   justify-content: space-between;
   background-color: transparent;
   flex-shrink: 0;
-  transition: background-color 420ms ease;
 }
 
 html.is-electron .top-bar {
@@ -460,22 +497,12 @@ html.is-electron .icon-btn {
   transition: stroke 360ms ease;
 }
 
-.orb-track {
-  fill: none;
-  stroke: var(--surface-track);
-  stroke-width: 9;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition: stroke 360ms ease;
-}
-
-.orb-active {
-  fill: none;
-  stroke: var(--phase-color);
-  stroke-width: 9;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition: stroke 360ms ease, opacity 200ms ease;
+.orb-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
 .orb-ripple {
@@ -523,20 +550,14 @@ html.is-electron .icon-btn {
   0% {
     transform: scale(0.92);
     opacity: 0.9;
-    stroke-width: 3;
-    stroke: var(--phase-ripple);
   }
   55% {
     transform: scale(1.12);
     opacity: 0.45;
-    stroke-width: 1.8;
-    stroke: var(--phase-color);
   }
   100% {
     transform: scale(1.0);
     opacity: 1;
-    stroke-width: 1.5;
-    stroke: var(--phase-halo);
   }
 }
 
@@ -544,14 +565,10 @@ html.is-electron .icon-btn {
   0% {
     transform: scale(1.08);
     opacity: 0.8;
-    stroke-width: 2.6;
-    stroke: var(--phase-ripple);
   }
   100% {
     transform: scale(0.98);
     opacity: 1;
-    stroke-width: 1.5;
-    stroke: var(--phase-halo);
   }
 }
 
@@ -602,8 +619,6 @@ html.is-electron .icon-btn {
 
 .orb-stage.is-swiping .timer-display {
   transition: none;
-  transform: translate3d(var(--swipe-x, 0px), 0, 0);
-  opacity: calc(1 - var(--swipe-progress, 0) * 0.38);
 }
 
 .timer-display.is-swipe-in-left {
@@ -634,10 +649,6 @@ html.is-electron .icon-btn {
     transform: translate3d(0, 0, 0) scale(1);
     opacity: 1;
   }
-}
-
-.orb-stage.is-holding .orb-active {
-  stroke-width: 11;
 }
 
 .timer-display.is-reset-pop {

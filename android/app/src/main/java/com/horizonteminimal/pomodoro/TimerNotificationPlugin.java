@@ -135,23 +135,6 @@ public class TimerNotificationPlugin extends Plugin {
 
         long gen = TimerNotificationService.markActive();
 
-        Notification immediate = TimerNotificationHelper.buildTimerNotification(
-            context,
-            phase,
-            phaseLabel,
-            remainingMs,
-            totalMs,
-            isRunning ? endTimestamp : 0L,
-            isRunning,
-            isAlarmRinging
-        );
-        try {
-            NotificationManagerCompat.from(context)
-                .notify(TimerNotificationHelper.ONGOING_ID, immediate);
-        } catch (SecurityException secIgnored) {
-            // Permiso revocado en tiempo de ejecución
-        }
-
         Intent serviceIntent = new Intent(context, TimerNotificationService.class);
         serviceIntent.putExtra(TimerNotificationService.EXTRA_PHASE, phase);
         serviceIntent.putExtra(TimerNotificationService.EXTRA_PHASE_LABEL, phaseLabel);
@@ -174,6 +157,22 @@ public class TimerNotificationPlugin extends Plugin {
         serviceIntent.putExtra(TimerNotificationService.EXTRA_GENERATION, gen);
 
         if (!TimerNotificationService.updateRunningInstance(serviceIntent)) {
+            Notification immediate = TimerNotificationHelper.buildTimerNotification(
+                context,
+                phase,
+                phaseLabel,
+                remainingMs,
+                totalMs,
+                isRunning ? endTimestamp : 0L,
+                isRunning,
+                isAlarmRinging
+            );
+            try {
+                NotificationManagerCompat.from(context)
+                    .notify(TimerNotificationHelper.ONGOING_ID, immediate);
+            } catch (SecurityException secIgnored) {
+                // Permiso revocado en tiempo de ejecución
+            }
             try {
                 ContextCompat.startForegroundService(context, serviceIntent);
             } catch (Exception e) {

@@ -125,6 +125,44 @@ function buildBus(ctx: AudioContext, cfg: BusConfig, dest: AudioNode): FxBus {
   return { input, alarm };
 }
 
+const BUS_CONFIGS: Record<'dry' | 'velvet' | 'hall', BusConfig> = {
+  dry: {
+    dry: 0.96,
+    wet: 0.14,
+    irSec: 0.18,
+    dampL: 0.28,
+    dampR: 0.25,
+    power: 2.9,
+    revLP: 3200,
+    lp: 4200,
+    notchDb: -3.0,
+  },
+  velvet: {
+    dry: 0.85,
+    wet: 0.32,
+    irSec: 0.58,
+    dampL: 0.14,
+    dampR: 0.125,
+    power: 2.35,
+    revLP: 1650,
+    lp: 2400,
+    notchDb: -4.5,
+  },
+  hall: {
+    dry: 0.72,
+    wet: 0.46,
+    irSec: 1.25,
+    dampL: 0.12,
+    dampR: 0.105,
+    power: 1.85,
+    revLP: 1950,
+    lp: 2600,
+    notchDb: -4.0,
+  },
+};
+
+let busDest: AudioNode | null = null;
+
 function ensureAudio(): AudioContext | null {
   if (typeof window === 'undefined') {
     return null;
@@ -159,56 +197,22 @@ function ensureAudio(): AudioContext | null {
     glueComp.connect(masterGain);
     masterGain.connect(limiter);
     limiter.connect(audioCtx.destination);
-
-    buses.dry = buildBus(
-      audioCtx,
-      {
-        dry: 0.96,
-        wet: 0.14,
-        irSec: 0.18,
-        dampL: 0.28,
-        dampR: 0.25,
-        power: 2.9,
-        revLP: 3200,
-        lp: 4200,
-        notchDb: -3.0,
-      },
-      glueComp,
-    );
-
-    buses.velvet = buildBus(
-      audioCtx,
-      {
-        dry: 0.85,
-        wet: 0.32,
-        irSec: 0.58,
-        dampL: 0.14,
-        dampR: 0.125,
-        power: 2.35,
-        revLP: 1650,
-        lp: 2400,
-        notchDb: -4.5,
-      },
-      glueComp,
-    );
-
-    buses.hall = buildBus(
-      audioCtx,
-      {
-        dry: 0.72,
-        wet: 0.46,
-        irSec: 1.25,
-        dampL: 0.12,
-        dampR: 0.105,
-        power: 1.85,
-        revLP: 1950,
-        lp: 2600,
-        notchDb: -4.0,
-      },
-      glueComp,
-    );
+    busDest = glueComp;
   }
   return audioCtx;
+}
+
+function getOrCreateBus(ctx: AudioContext, key: 'dry' | 'velvet' | 'hall'): FxBus | null {
+  const existing = buses[key];
+  if (existing) {
+    return existing;
+  }
+  if (!busDest) {
+    return null;
+  }
+  const created = buildBus(ctx, BUS_CONFIGS[key], busDest);
+  buses[key] = created;
+  return created;
 }
 
 function getBusKeyForProfile(profile: SoundProfileId): 'dry' | 'velvet' | 'hall' {
@@ -222,8 +226,11 @@ function getReadyAudio(
   forAlarm = false,
 ): { ctx: AudioContext; bus: GainNode } | null {
   const ctx = ensureAudio();
-  const fx = buses[getBusKeyForProfile(profile)];
-  if (!ctx || !fx) {
+  if (!ctx) {
+    return null;
+  }
+  const fx = getOrCreateBus(ctx, getBusKeyForProfile(profile));
+  if (!fx) {
     return null;
   }
   if (ctx.state === 'suspended') {

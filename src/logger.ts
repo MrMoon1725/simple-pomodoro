@@ -116,6 +116,35 @@ function saveEntries(entries: LogEntry[]): void {
   }
 }
 
+const SAVE_LOGS_DEBOUNCE_MS = 600;
+let saveLogsTimer: ReturnType<typeof globalThis.setTimeout> | null = null;
+let logsDirty = false;
+
+export function flushPendingLogs(): void {
+  if (saveLogsTimer !== null) {
+    globalThis.clearTimeout(saveLogsTimer);
+    saveLogsTimer = null;
+  }
+  if (logsDirty && cachedEntries) {
+    logsDirty = false;
+    saveEntries(cachedEntries);
+  }
+}
+
+function scheduleSaveLogs(): void {
+  logsDirty = true;
+  if (saveLogsTimer !== null) {
+    globalThis.clearTimeout(saveLogsTimer);
+  }
+  saveLogsTimer = globalThis.setTimeout(() => {
+    saveLogsTimer = null;
+    if (logsDirty && cachedEntries) {
+      logsDirty = false;
+      saveEntries(cachedEntries);
+    }
+  }, SAVE_LOGS_DEBOUNCE_MS);
+}
+
 function appendEntry(level: LogLevel, source: string, message: string, detail?: unknown): void {
   const entries = loadEntries();
   const entry: LogEntry = {
@@ -132,7 +161,16 @@ function appendEntry(level: LogLevel, source: string, message: string, detail?: 
   if (entries.length > MAX_ENTRIES) {
     entries.splice(0, entries.length - MAX_ENTRIES);
   }
-  saveEntries(entries);
+  if (level === 'ERROR') {
+    logsDirty = false;
+    if (saveLogsTimer !== null) {
+      globalThis.clearTimeout(saveLogsTimer);
+      saveLogsTimer = null;
+    }
+    saveEntries(entries);
+  } else {
+    scheduleSaveLogs();
+  }
 }
 
 export function logInfo(source: string, message: string, detail?: unknown): void {
@@ -183,10 +221,14 @@ export function initLogger(appVersion: string, platform: string): void {
 
   document.addEventListener('visibilitychange', () => {
     logEvent('lifecycle', `visibilitychange → ${document.visibilityState}`);
+    if (document.visibilityState !== 'visible') {
+      flushPendingLogs();
+    }
   });
 
   window.addEventListener('pagehide', (event) => {
     logEvent('lifecycle', 'pagehide', { persisted: event.persisted });
+    flushPendingLogs();
   });
 
   originalConsoleError = console.error.bind(console);
@@ -220,6 +262,7 @@ export function getLogFilename(): string {
 }
 
 export function buildDiagnosticReport(context: DiagnosticReportContext): string {
+  flushPendingLogs();
   const now = new Date();
   const lines: string[] = [
     '================================================',

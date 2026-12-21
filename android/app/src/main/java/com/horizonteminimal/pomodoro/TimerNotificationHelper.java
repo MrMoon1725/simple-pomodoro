@@ -27,10 +27,12 @@ final class TimerNotificationHelper {
     static final String ACTION_RESET = "com.simplepomodoro.app.ACTION_RESET";
     static final String ACTION_STOP_ALARM = "com.simplepomodoro.app.ACTION_STOP_ALARM";
 
+    private static volatile boolean sChannelsInitialized = false;
+
     private TimerNotificationHelper() {}
 
     static void ensureChannels(Context context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+        if (sChannelsInitialized || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
             return;
         }
         NotificationManager manager = context.getSystemService(NotificationManager.class);
@@ -71,6 +73,7 @@ final class TimerNotificationHelper {
         manager.createNotificationChannel(ongoing);
         manager.createNotificationChannel(alerts);
         manager.createNotificationChannel(alertsSilent);
+        sChannelsInitialized = true;
     }
 
     static boolean canPostNotifications(Context context) {

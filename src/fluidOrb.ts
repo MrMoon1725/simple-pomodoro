@@ -1,3 +1,6 @@
+import type { PhaseType } from './pomodoro';
+
+const VIEW_SIZE = 360;
 const CX = 180;
 const CY = 180;
 const BASE_RADIUS = 132;
@@ -7,11 +10,42 @@ const LOBE_COUNT = 12;
 const WAVE_SPEED = 1.9; // rad/s
 const BREATH_SPEED = 1.25; // rad/s
 const SAMPLE_STEPS = 144;
+const COLOR_TRANSITION_SEC = 0.36;
+
+type RGB = readonly [number, number, number];
+
+const PHASE_PALETTES: Record<PhaseType, { track: RGB; active: RGB }> = {
+  focus: {
+    track: [27, 59, 45],
+    active: [124, 232, 181],
+  },
+  shortBreak: {
+    track: [78, 35, 27],
+    active: [255, 112, 88],
+  },
+  longBreak: {
+    track: [49, 39, 88],
+    active: [200, 182, 255],
+  },
+};
+
+function lerpRgb(from: RGB, to: RGB, t: number): [number, number, number] {
+  return [
+    Math.round(from[0] + (to[0] - from[0]) * t),
+    Math.round(from[1] + (to[1] - from[1]) * t),
+    Math.round(from[2] + (to[2] - from[2]) * t),
+  ];
+}
+
+function rgbString(c: RGB): string {
+  return `rgb(${c[0]},${c[1]},${c[2]})`;
+}
 
 export class FluidOrbController {
   private readonly stage: HTMLElement;
-  private readonly trackPath: SVGPathElement;
-  private readonly activePath: SVGPathElement;
+  private readonly canvas: HTMLCanvasElement;
+  private readonly ctx: CanvasRenderingContext2D | null;
+  private readonly scale: number;
   private readonly reducedMotionQuery: MediaQueryList;
 
   private progress = 0;
@@ -27,16 +61,26 @@ export class FluidOrbController {
   private suspended = false;
   private lastAriaPct: number | null = null;
   private lastRunningClass: boolean | null = null;
+
+  private targetPhase: PhaseType = 'focus';
+  private fromTrack: RGB = PHASE_PALETTES.focus.track;
+  private fromActive: RGB = PHASE_PALETTES.focus.active;
+  private toTrack: RGB = PHASE_PALETTES.focus.track;
+  private toActive: RGB = PHASE_PALETTES.focus.active;
+  private currentTrack: [number, number, number] = [...PHASE_PALETTES.focus.track];
+  private currentActive: [number, number, number] = [...PHASE_PALETTES.focus.active];
+  private colorTransitionT = 1;
+
   private onFrameCallback: (() => void) | null = null;
 
-  constructor(
-    stage: HTMLElement,
-    trackPath: SVGPathElement,
-    activePath: SVGPathElement,
-  ) {
+  constructor(stage: HTMLElement, canvas: HTMLCanvasElement) {
     this.stage = stage;
-    this.trackPath = trackPath;
-    this.activePath = activePath;
+    this.canvas = canvas;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    this.canvas.width = Math.round(VIEW_SIZE * dpr);
+    this.canvas.height = Math.round(VIEW_SIZE * dpr);
+    this.scale = this.canvas.width / VIEW_SIZE;
+    this.ctx = this.canvas.getContext('2d');
     this.reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     this.reducedMotionQuery.addEventListener('change', this.handleMotionChange);
     this.draw();
@@ -59,6 +103,33 @@ export class FluidOrbController {
     if (this.shouldKeepAnimating() && this.rafId === null) {
       this.startLoop();
     }
+  }
+
+  public setPhase(phase: PhaseType): void {
+    if (phase === this.targetPhase) {
+      return;
+    }
+    this.targetPhase = phase;
+    const palette = PHASE_PALETTES[phase];
+    if (this.reducedMotionQuery.matches) {
+      this.fromTrack = palette.track;
+      this.fromActive = palette.active;
+      this.toTrack = palette.track;
+      this.toActive = palette.active;
+      this.currentTrack = [...palette.track];
+      this.currentActive = [...palette.active];
+      this.colorTransitionT = 1;
+      if (!this.suspended) {
+        this.draw();
+      }
+      return;
+    }
+    this.fromTrack = [...this.currentTrack];
+    this.fromActive = [...this.currentActive];
+    this.toTrack = palette.track;
+    this.toActive = palette.active;
+    this.colorTransitionT = 0;
+    this.ensureLoop();
   }
 
   public setState(progress: number, isRunning: boolean): void {
@@ -138,6 +209,9 @@ export class FluidOrbController {
     if (this.suspended) {
       return false;
     }
+    if (this.colorTransitionT < 1) {
+      return true;
+    }
     if (this.isRunning) {
       return true;
     }
@@ -160,6 +234,9 @@ export class FluidOrbController {
     if (this.reducedMotionQuery.matches) {
       this.currentAmplitude = 0;
       this.impulseBoost = 0;
+      this.currentTrack = [...this.toTrack];
+      this.currentActive = [...this.toActive];
+      this.colorTransitionT = 1;
     }
     this.draw();
     if (this.shouldKeepAnimating() && this.rafId === null) {
@@ -167,38 +244,40 @@ export class FluidOrbController {
     }
   };
 
-  private pointAt(theta: number, amplitude: number, breathOffset: number): [number, number] {
-    const r =
-      BASE_RADIUS +
-      breathOffset +
-      amplitude * Math.sin(theta * LOBE_COUNT + this.wavePhase);
-    return [CX + Math.cos(theta) * r, CY + Math.sin(theta) * r];
-  }
-
-  private buildPath(
+  private traceArc(
+    ctx: CanvasRenderingContext2D,
     startAngle: number,
     sweepAngle: number,
     closed: boolean,
     amplitude: number,
     breathOffset: number,
-  ): string {
+  ): void {
     const steps = Math.max(2, Math.round((Math.abs(sweepAngle) / (Math.PI * 2)) * SAMPLE_STEPS));
-    const commands: string[] = [];
-
+    ctx.beginPath();
     for (let i = 0; i <= steps; i += 1) {
-      const t = i / steps;
-      const theta = startAngle + sweepAngle * t;
-      const [x, y] = this.pointAt(theta, amplitude, breathOffset);
-      commands.push(`${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`);
+      const theta = startAngle + (sweepAngle * i) / steps;
+      const r =
+        BASE_RADIUS +
+        breathOffset +
+        amplitude * Math.sin(theta * LOBE_COUNT + this.wavePhase);
+      const x = CX + Math.cos(theta) * r;
+      const y = CY + Math.sin(theta) * r;
+      if (i === 0) {
+        ctx.moveTo(x, y);
+      } else {
+        ctx.lineTo(x, y);
+      }
     }
-
     if (closed) {
-      commands.push('Z');
+      ctx.closePath();
     }
-    return commands.join(' ');
   }
 
   private draw(): void {
+    const ctx = this.ctx;
+    if (!ctx) {
+      return;
+    }
     const reduced = this.reducedMotionQuery.matches;
     const rawAmplitude = reduced ? 0 : Math.max(0, this.currentAmplitude + this.impulseBoost);
     const breathOffset =
@@ -208,9 +287,22 @@ export class FluidOrbController {
           ? this.impulseBoost * 1.15
           : 0;
 
+    if (this.colorTransitionT < 1) {
+      const eased = 1 - Math.pow(1 - this.colorTransitionT, 3);
+      this.currentTrack = lerpRgb(this.fromTrack, this.toTrack, eased);
+      this.currentActive = lerpRgb(this.fromActive, this.toActive, eased);
+    }
+
+    ctx.setTransform(this.scale, 0, 0, this.scale, 0, 0);
+    ctx.clearRect(0, 0, VIEW_SIZE, VIEW_SIZE);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
     // Track completo (aro lobulado de fondo)
-    const trackD = this.buildPath(-Math.PI / 2, Math.PI * 2, true, rawAmplitude, breathOffset);
-    this.trackPath.setAttribute('d', trackD);
+    this.traceArc(ctx, -Math.PI / 2, Math.PI * 2, true, rawAmplitude, breathOffset);
+    ctx.lineWidth = 9;
+    ctx.strokeStyle = rgbString(this.currentTrack);
+    ctx.stroke();
 
     // Arco activo: progreso de retención (si está activo) o tiempo restante en sentido horario
     const activeRatio =
@@ -218,22 +310,18 @@ export class FluidOrbController {
         ? this.holdProgress
         : Math.max(0, Math.min(1, 1 - this.progress));
     if (activeRatio <= 0.002) {
-      this.activePath.setAttribute('d', '');
-      this.activePath.style.opacity = '0';
       return;
     }
 
-    this.activePath.style.opacity = '1';
+    ctx.lineWidth = this.holdProgress !== null ? 11 : 9;
+    ctx.strokeStyle = rgbString(this.currentActive);
     if (activeRatio >= 0.999) {
-      this.activePath.setAttribute('d', trackD);
+      ctx.stroke();
       return;
     }
 
-    const sweep = activeRatio * Math.PI * 2;
-    this.activePath.setAttribute(
-      'd',
-      this.buildPath(-Math.PI / 2, sweep, false, rawAmplitude, breathOffset),
-    );
+    this.traceArc(ctx, -Math.PI / 2, activeRatio * Math.PI * 2, false, rawAmplitude, breathOffset);
+    ctx.stroke();
   }
 
   private startLoop(): void {
@@ -242,6 +330,10 @@ export class FluidOrbController {
       const prev = this.lastFrameTime ?? now;
       const dt = Math.min(0.08, Math.max(0, (now - prev) / 1000));
       this.lastFrameTime = now;
+
+      if (this.colorTransitionT < 1) {
+        this.colorTransitionT = Math.min(1, this.colorTransitionT + dt / COLOR_TRANSITION_SEC);
+      }
 
       if (!this.reducedMotionQuery.matches) {
         const targetAmp = this.isRunning ? ACTIVE_AMPLITUDE : 0;

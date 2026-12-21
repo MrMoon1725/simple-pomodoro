@@ -9,6 +9,7 @@ import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 import android.os.Build;
+import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
@@ -39,6 +40,18 @@ public class WaterHapticsPlugin extends Plugin {
     private boolean lightListenerRegistered = false;
     private volatile boolean isAodActive = false;
     private volatile int lastPhaseBgColor = Color.parseColor("#06140E");
+    private volatile int lastAppliedDecorBgColor = Color.parseColor("#06140E");
+    private final Handler uiHandler = new Handler(Looper.getMainLooper());
+    private Runnable pendingTaskDescRunnable = null;
+    private Vibrator cachedVibrator = null;
+    private boolean hapticsCacheReady = false;
+    private boolean hasVibratorCached = false;
+    private VibrationAttributes touchAttrsCached = null;
+    private VibrationEffect effectDropletStart = null;
+    private VibrationEffect effectDropletPause = null;
+    private VibrationEffect effectTap = null;
+    private VibrationEffect effectPhaseSwitch = null;
+    private VibrationEffect effectPhaseComplete = null;
     private float smoothedBrightness = -1f;
     private float lastAppliedBrightness = -1f;
     private long lastBrightnessApplyMs = 0L;
@@ -237,11 +250,16 @@ public class WaterHapticsPlugin extends Plugin {
                 lightSensor = sensorManager.getDefaultSensor(Sensor.TYPE_LIGHT);
             }
         }
+        ensureHapticsCache();
     }
 
     @Override
     protected void handleOnDestroy() {
         stopAmbientLightSensor();
+        if (pendingTaskDescRunnable != null) {
+            uiHandler.removeCallbacks(pendingTaskDescRunnable);
+            pendingTaskDescRunnable = null;
+        }
         if (sInstance == this) {
             sInstance = null;
         }
@@ -333,10 +351,22 @@ public class WaterHapticsPlugin extends Plugin {
     }
 
     private void playEffect(Vibrator vibrator, VibrationEffect effect) {
-        int usage = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-            ? VibrationAttributes.USAGE_TOUCH
-            : 0;
-        playEffectWithUsage(getContext(), vibrator, effect, usage);
+        if (vibrator == null || effect == null) {
+            return;
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && touchAttrsCached != null) {
+                vibrator.vibrate(effect, touchAttrsCached);
+            } else {
+                vibrator.vibrate(effect);
+            }
+        } catch (Exception ignored) {
+            try {
+                vibrator.vibrate(effect);
+            } catch (Exception ignoredFallback) {
+                // Ignorar si el dispositivo restringe vibración háptica en este modo
+            }
+        }
     }
 
     private static long clampDuration(long desiredMs, VibratorEnvelopeEffectInfo info) {
@@ -363,366 +393,301 @@ public class WaterHapticsPlugin extends Plugin {
         }
     }
 
-    private boolean tryEnvelopeDropletStart(Vibrator vibrator) {
-        if (!canUseEnvelope(vibrator, 5)) {
-            return false;
-        }
-        try {
-            VibratorEnvelopeEffectInfo info = vibrator.getEnvelopeEffectInfo();
-            VibrationEffect effect = new VibrationEffect.BasicEnvelopeBuilder()
-                .setInitialSharpness(0.18f)
-                .addControlPoint(0.56f, 0.22f, clampDuration(22L, info))
-                .addControlPoint(1.00f, 0.82f, clampDuration(34L, info))
-                .addControlPoint(0.24f, 0.50f, clampDuration(24L, info))
-                .addControlPoint(0.48f, 0.65f, clampDuration(22L, info))
-                .addControlPoint(0.0f, 0.30f, clampDuration(38L, info))
-                .build();
-            playEffect(vibrator, effect);
-            return true;
-        } catch (Exception ignored) {
-            return false;
-        }
-    }
-
-    private boolean tryEnvelopeDropletPause(Vibrator vibrator) {
-        if (!canUseEnvelope(vibrator, 4)) {
-            return false;
-        }
-        try {
-            VibratorEnvelopeEffectInfo info = vibrator.getEnvelopeEffectInfo();
-            VibrationEffect effect = new VibrationEffect.BasicEnvelopeBuilder()
-                .setInitialSharpness(0.68f)
-                .addControlPoint(0.48f, 0.65f, clampDuration(20L, info))
-                .addControlPoint(0.92f, 0.72f, clampDuration(28L, info))
-                .addControlPoint(0.46f, 0.24f, clampDuration(32L, info))
-                .addControlPoint(0.0f, 0.12f, clampDuration(34L, info))
-                .build();
-            playEffect(vibrator, effect);
-            return true;
-        } catch (Exception ignored) {
-            return false;
-        }
-    }
-
-    private boolean tryEnvelopeTap(Vibrator vibrator) {
-        if (!canUseEnvelope(vibrator, 2)) {
-            return false;
-        }
-        try {
-            VibratorEnvelopeEffectInfo info = vibrator.getEnvelopeEffectInfo();
-            VibrationEffect effect = new VibrationEffect.BasicEnvelopeBuilder()
-                .setInitialSharpness(0.60f)
-                .addControlPoint(0.68f, 0.72f, clampDuration(16L, info))
-                .addControlPoint(0.0f, 0.40f, clampDuration(14L, info))
-                .build();
-            playEffect(vibrator, effect);
-            return true;
-        } catch (Exception ignored) {
-            return false;
-        }
-    }
-
-    private boolean tryEnvelopePhaseSwitch(Vibrator vibrator) {
-        if (!canUseEnvelope(vibrator, 3)) {
-            return false;
-        }
-        try {
-            VibratorEnvelopeEffectInfo info = vibrator.getEnvelopeEffectInfo();
-            VibrationEffect effect = new VibrationEffect.BasicEnvelopeBuilder()
-                .setInitialSharpness(0.30f)
-                .addControlPoint(0.58f, 0.35f, clampDuration(20L, info))
-                .addControlPoint(0.92f, 0.72f, clampDuration(28L, info))
-                .addControlPoint(0.0f, 0.30f, clampDuration(26L, info))
-                .build();
-            playEffect(vibrator, effect);
-            return true;
-        } catch (Exception ignored) {
-            return false;
-        }
-    }
-
-    private boolean tryEnvelopePhaseComplete(Vibrator vibrator) {
-        if (!canUseEnvelope(vibrator, 7)) {
-            return false;
-        }
-        try {
-            VibratorEnvelopeEffectInfo info = vibrator.getEnvelopeEffectInfo();
-            VibrationEffect effect = new VibrationEffect.BasicEnvelopeBuilder()
-                .setInitialSharpness(0.22f)
-                .addControlPoint(0.58f, 0.30f, clampDuration(22L, info))
-                .addControlPoint(1.00f, 0.84f, clampDuration(36L, info))
-                .addControlPoint(0.22f, 0.45f, clampDuration(34L, info))
-                .addControlPoint(0.78f, 0.72f, clampDuration(28L, info))
-                .addControlPoint(0.18f, 0.40f, clampDuration(30L, info))
-                .addControlPoint(0.48f, 0.55f, clampDuration(22L, info))
-                .addControlPoint(0.0f, 0.22f, clampDuration(38L, info))
-                .build();
-            playEffect(vibrator, effect);
-            return true;
-        } catch (Exception ignored) {
-            return false;
-        }
-    }
-
-    private void playFallbackWaveform(Vibrator vibrator, long[] timings, int[] amplitudes, int predefinedEffect) {
+    private VibrationEffect buildFallbackEffect(
+        Vibrator vibrator,
+        long[] timings,
+        int[] amplitudes,
+        int predefinedEffect
+    ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && vibrator.hasAmplitudeControl()) {
-            playEffect(vibrator, VibrationEffect.createWaveform(timings, amplitudes, -1));
-            return;
+            return VibrationEffect.createWaveform(timings, amplitudes, -1);
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            playEffect(vibrator, VibrationEffect.createPredefined(predefinedEffect));
-            return;
+            return VibrationEffect.createPredefined(predefinedEffect);
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            playEffect(vibrator, VibrationEffect.createOneShot(12L, VibrationEffect.DEFAULT_AMPLITUDE));
+            return VibrationEffect.createOneShot(12L, VibrationEffect.DEFAULT_AMPLITUDE);
         }
+        return null;
     }
 
-    @PluginMethod
-    public void dropletStart(PluginCall call) {
-        Vibrator vibrator = getVibrator();
-        if (vibrator == null || !vibrator.hasVibrator()) {
-            call.resolve();
-            return;
+    private VibrationEffect buildDropletStartEffect(Vibrator vibrator) {
+        if (canUseEnvelope(vibrator, 5)) {
+            try {
+                VibratorEnvelopeEffectInfo info = vibrator.getEnvelopeEffectInfo();
+                return new VibrationEffect.BasicEnvelopeBuilder()
+                    .setInitialSharpness(0.18f)
+                    .addControlPoint(0.56f, 0.22f, clampDuration(22L, info))
+                    .addControlPoint(1.00f, 0.82f, clampDuration(34L, info))
+                    .addControlPoint(0.24f, 0.50f, clampDuration(24L, info))
+                    .addControlPoint(0.48f, 0.65f, clampDuration(22L, info))
+                    .addControlPoint(0.0f, 0.30f, clampDuration(38L, info))
+                    .build();
+            } catch (Exception ignored) {
+                // Fallback below
+            }
         }
-
-        if (tryEnvelopeDropletStart(vibrator)) {
-            call.resolve();
-            return;
-        }
-
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
             && vibrator.areAllPrimitivesSupported(
                 VibrationEffect.Composition.PRIMITIVE_LOW_TICK,
                 VibrationEffect.Composition.PRIMITIVE_QUICK_RISE,
                 VibrationEffect.Composition.PRIMITIVE_TICK
             )) {
-            VibrationEffect effect = VibrationEffect.startComposition()
+            return VibrationEffect.startComposition()
                 .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.52f, 0)
                 .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.96f, 22)
                 .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.45f, 42)
                 .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.26f, 55)
                 .compose();
-            playEffect(vibrator, effect);
-            call.resolve();
-            return;
         }
-
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
             && vibrator.areAllPrimitivesSupported(
                 VibrationEffect.Composition.PRIMITIVE_TICK,
                 VibrationEffect.Composition.PRIMITIVE_QUICK_RISE
             )) {
-            VibrationEffect effect = VibrationEffect.startComposition()
+            return VibrationEffect.startComposition()
                 .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.48f, 0)
                 .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.92f, 24)
                 .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.38f, 44)
                 .compose();
-            playEffect(vibrator, effect);
-            call.resolve();
-            return;
         }
-
-        playFallbackWaveform(
+        return buildFallbackEffect(
             vibrator,
             new long[] { 0, 10, 14, 12, 24, 8 },
             new int[] { 0, 130, 0, 235, 0, 95 },
             VibrationEffect.EFFECT_CLICK
         );
-        call.resolve();
     }
 
-    @PluginMethod
-    public void dropletPause(PluginCall call) {
-        Vibrator vibrator = getVibrator();
-        if (vibrator == null || !vibrator.hasVibrator()) {
-            call.resolve();
-            return;
+    private VibrationEffect buildDropletPauseEffect(Vibrator vibrator) {
+        if (canUseEnvelope(vibrator, 4)) {
+            try {
+                VibratorEnvelopeEffectInfo info = vibrator.getEnvelopeEffectInfo();
+                return new VibrationEffect.BasicEnvelopeBuilder()
+                    .setInitialSharpness(0.68f)
+                    .addControlPoint(0.48f, 0.65f, clampDuration(20L, info))
+                    .addControlPoint(0.92f, 0.72f, clampDuration(28L, info))
+                    .addControlPoint(0.46f, 0.24f, clampDuration(32L, info))
+                    .addControlPoint(0.0f, 0.12f, clampDuration(34L, info))
+                    .build();
+            } catch (Exception ignored) {
+                // Fallback below
+            }
         }
-
-        if (tryEnvelopeDropletPause(vibrator)) {
-            call.resolve();
-            return;
-        }
-
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
             && vibrator.areAllPrimitivesSupported(
                 VibrationEffect.Composition.PRIMITIVE_TICK,
                 VibrationEffect.Composition.PRIMITIVE_QUICK_FALL,
                 VibrationEffect.Composition.PRIMITIVE_LOW_TICK
             )) {
-            VibrationEffect effect = VibrationEffect.startComposition()
+            return VibrationEffect.startComposition()
                 .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.46f, 0)
                 .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_FALL, 0.88f, 28)
                 .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.38f, 36)
                 .compose();
-            playEffect(vibrator, effect);
-            call.resolve();
-            return;
         }
-
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
             && vibrator.areAllPrimitivesSupported(
                 VibrationEffect.Composition.PRIMITIVE_TICK,
                 VibrationEffect.Composition.PRIMITIVE_QUICK_FALL
             )) {
-            VibrationEffect effect = VibrationEffect.startComposition()
+            return VibrationEffect.startComposition()
                 .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.44f, 0)
                 .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_FALL, 0.84f, 28)
                 .compose();
-            playEffect(vibrator, effect);
-            call.resolve();
-            return;
         }
-
-        playFallbackWaveform(
+        return buildFallbackEffect(
             vibrator,
             new long[] { 0, 8, 16, 12, 18, 9 },
             new int[] { 0, 115, 0, 215, 0, 88 },
             VibrationEffect.EFFECT_TICK
         );
-        call.resolve();
     }
 
-    @PluginMethod
-    public void tap(PluginCall call) {
-        Vibrator vibrator = getVibrator();
-        if (vibrator == null || !vibrator.hasVibrator()) {
-            call.resolve();
-            return;
+    private VibrationEffect buildTapEffect(Vibrator vibrator) {
+        if (canUseEnvelope(vibrator, 2)) {
+            try {
+                VibratorEnvelopeEffectInfo info = vibrator.getEnvelopeEffectInfo();
+                return new VibrationEffect.BasicEnvelopeBuilder()
+                    .setInitialSharpness(0.60f)
+                    .addControlPoint(0.68f, 0.72f, clampDuration(16L, info))
+                    .addControlPoint(0.0f, 0.40f, clampDuration(14L, info))
+                    .build();
+            } catch (Exception ignored) {
+                // Fallback below
+            }
         }
-
-        if (tryEnvelopeTap(vibrator)) {
-            call.resolve();
-            return;
-        }
-
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             if (vibrator.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_TICK)) {
-                VibrationEffect effect = VibrationEffect.startComposition()
+                return VibrationEffect.startComposition()
                     .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.68f, 0)
                     .compose();
-                playEffect(vibrator, effect);
-                call.resolve();
-                return;
             }
             if (vibrator.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_CLICK)) {
-                VibrationEffect effect = VibrationEffect.startComposition()
+                return VibrationEffect.startComposition()
                     .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.62f, 0)
                     .compose();
-                playEffect(vibrator, effect);
-                call.resolve();
-                return;
             }
         }
-
-        playFallbackWaveform(
+        return buildFallbackEffect(
             vibrator,
             new long[] { 0, 14 },
             new int[] { 0, 175 },
             VibrationEffect.EFFECT_TICK
         );
-        call.resolve();
     }
 
-    @PluginMethod
-    public void phaseSwitch(PluginCall call) {
-        Vibrator vibrator = getVibrator();
-        if (vibrator == null || !vibrator.hasVibrator()) {
-            call.resolve();
-            return;
+    private VibrationEffect buildPhaseSwitchEffect(Vibrator vibrator) {
+        if (canUseEnvelope(vibrator, 3)) {
+            try {
+                VibratorEnvelopeEffectInfo info = vibrator.getEnvelopeEffectInfo();
+                return new VibrationEffect.BasicEnvelopeBuilder()
+                    .setInitialSharpness(0.30f)
+                    .addControlPoint(0.58f, 0.35f, clampDuration(20L, info))
+                    .addControlPoint(0.92f, 0.72f, clampDuration(28L, info))
+                    .addControlPoint(0.0f, 0.30f, clampDuration(26L, info))
+                    .build();
+            } catch (Exception ignored) {
+                // Fallback below
+            }
         }
-
-        if (tryEnvelopePhaseSwitch(vibrator)) {
-            call.resolve();
-            return;
-        }
-
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
             && vibrator.areAllPrimitivesSupported(
                 VibrationEffect.Composition.PRIMITIVE_LOW_TICK,
                 VibrationEffect.Composition.PRIMITIVE_TICK
             )) {
-            VibrationEffect effect = VibrationEffect.startComposition()
+            return VibrationEffect.startComposition()
                 .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.56f, 0)
                 .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.85f, 35)
                 .compose();
-            playEffect(vibrator, effect);
-            call.resolve();
-            return;
         }
-
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
             && vibrator.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_TICK)) {
-            VibrationEffect effect = VibrationEffect.startComposition()
+            return VibrationEffect.startComposition()
                 .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.52f, 0)
                 .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.82f, 35)
                 .compose();
-            playEffect(vibrator, effect);
-            call.resolve();
-            return;
         }
-
-        playFallbackWaveform(
+        return buildFallbackEffect(
             vibrator,
             new long[] { 0, 14, 22, 16 },
             new int[] { 0, 145, 0, 210 },
             VibrationEffect.EFFECT_CLICK
         );
-        call.resolve();
     }
 
-    @PluginMethod
-    public void phaseComplete(PluginCall call) {
-        Vibrator vibrator = getVibrator();
-        if (vibrator == null || !vibrator.hasVibrator()) {
-            call.resolve();
-            return;
+    private VibrationEffect buildPhaseCompleteEffect(Vibrator vibrator) {
+        if (canUseEnvelope(vibrator, 7)) {
+            try {
+                VibratorEnvelopeEffectInfo info = vibrator.getEnvelopeEffectInfo();
+                return new VibrationEffect.BasicEnvelopeBuilder()
+                    .setInitialSharpness(0.22f)
+                    .addControlPoint(0.58f, 0.30f, clampDuration(22L, info))
+                    .addControlPoint(1.00f, 0.84f, clampDuration(36L, info))
+                    .addControlPoint(0.22f, 0.45f, clampDuration(34L, info))
+                    .addControlPoint(0.78f, 0.72f, clampDuration(28L, info))
+                    .addControlPoint(0.18f, 0.40f, clampDuration(30L, info))
+                    .addControlPoint(0.48f, 0.55f, clampDuration(22L, info))
+                    .addControlPoint(0.0f, 0.22f, clampDuration(38L, info))
+                    .build();
+            } catch (Exception ignored) {
+                // Fallback below
+            }
         }
-
-        if (tryEnvelopePhaseComplete(vibrator)) {
-            call.resolve();
-            return;
-        }
-
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
             && vibrator.areAllPrimitivesSupported(
                 VibrationEffect.Composition.PRIMITIVE_LOW_TICK,
                 VibrationEffect.Composition.PRIMITIVE_QUICK_RISE,
                 VibrationEffect.Composition.PRIMITIVE_TICK
             )) {
-            VibrationEffect effect = VibrationEffect.startComposition()
+            return VibrationEffect.startComposition()
                 .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.58f, 0)
                 .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 1.00f, 24)
                 .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.72f, 68)
                 .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.40f, 65)
                 .compose();
-            playEffect(vibrator, effect);
-            call.resolve();
-            return;
         }
-
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
             && vibrator.areAllPrimitivesSupported(
                 VibrationEffect.Composition.PRIMITIVE_QUICK_RISE,
                 VibrationEffect.Composition.PRIMITIVE_TICK
             )) {
-            VibrationEffect effect = VibrationEffect.startComposition()
+            return VibrationEffect.startComposition()
                 .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.95f, 0)
                 .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.68f, 64)
                 .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.42f, 58)
                 .compose();
-            playEffect(vibrator, effect);
-            call.resolve();
-            return;
         }
-
-        playFallbackWaveform(
+        return buildFallbackEffect(
             vibrator,
             new long[] { 0, 18, 28, 16, 32, 14 },
             new int[] { 0, 245, 0, 185, 0, 115 },
             VibrationEffect.EFFECT_DOUBLE_CLICK
         );
+    }
+
+    private void ensureHapticsCache() {
+        if (hapticsCacheReady) {
+            return;
+        }
+        hapticsCacheReady = true;
+        cachedVibrator = getVibrator();
+        hasVibratorCached = cachedVibrator != null && cachedVibrator.hasVibrator();
+        if (!hasVibratorCached) {
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            touchAttrsCached = VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH);
+        }
+        effectDropletStart = buildDropletStartEffect(cachedVibrator);
+        effectDropletPause = buildDropletPauseEffect(cachedVibrator);
+        effectTap = buildTapEffect(cachedVibrator);
+        effectPhaseSwitch = buildPhaseSwitchEffect(cachedVibrator);
+        effectPhaseComplete = buildPhaseCompleteEffect(cachedVibrator);
+    }
+
+    @PluginMethod
+    public void dropletStart(PluginCall call) {
+        ensureHapticsCache();
+        if (hasVibratorCached && effectDropletStart != null) {
+            playEffect(cachedVibrator, effectDropletStart);
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void dropletPause(PluginCall call) {
+        ensureHapticsCache();
+        if (hasVibratorCached && effectDropletPause != null) {
+            playEffect(cachedVibrator, effectDropletPause);
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void tap(PluginCall call) {
+        ensureHapticsCache();
+        if (hasVibratorCached && effectTap != null) {
+            playEffect(cachedVibrator, effectTap);
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void phaseSwitch(PluginCall call) {
+        ensureHapticsCache();
+        if (hasVibratorCached && effectPhaseSwitch != null) {
+            playEffect(cachedVibrator, effectPhaseSwitch);
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void phaseComplete(PluginCall call) {
+        ensureHapticsCache();
+        if (hasVibratorCached && effectPhaseComplete != null) {
+            playEffect(cachedVibrator, effectPhaseComplete);
+        }
         call.resolve();
     }
 
@@ -835,7 +800,7 @@ public class WaterHapticsPlugin extends Plugin {
         final int bgColor = parsedBg;
         lastPhaseBgColor = bgColor;
 
-        Activity activity = getActivity();
+        final Activity activity = getActivity();
         if (activity == null) {
             call.resolve();
             return;
@@ -843,28 +808,36 @@ public class WaterHapticsPlugin extends Plugin {
 
         activity.runOnUiThread(() -> {
             try {
-                Window window = activity.getWindow();
-                window.getDecorView().setBackgroundColor(bgColor);
-
-                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-                    applyLegacyBarColors(window, Color.TRANSPARENT);
+                if (bgColor != lastAppliedDecorBgColor) {
+                    lastAppliedDecorBgColor = bgColor;
+                    activity.getWindow().getDecorView().setBackgroundColor(bgColor);
                 }
 
-                WindowInsetsControllerCompat controller =
-                    WindowCompat.getInsetsController(window, window.getDecorView());
-                controller.setAppearanceLightStatusBars(false);
-                controller.setAppearanceLightNavigationBars(false);
-
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    ActivityManager.TaskDescription taskDescription =
-                        new ActivityManager.TaskDescription.Builder()
-                            .setLabel("Simple Pomodoro")
-                            .setPrimaryColor(bgColor)
-                            .setBackgroundColor(bgColor)
-                            .setStatusBarColor(Color.TRANSPARENT)
-                            .setNavigationBarColor(Color.TRANSPARENT)
-                            .build();
-                    activity.setTaskDescription(taskDescription);
+                    if (pendingTaskDescRunnable != null) {
+                        uiHandler.removeCallbacks(pendingTaskDescRunnable);
+                    }
+                    final int taskColor = bgColor;
+                    pendingTaskDescRunnable = () -> {
+                        pendingTaskDescRunnable = null;
+                        if (activity.isFinishing() || activity.isDestroyed()) {
+                            return;
+                        }
+                        try {
+                            ActivityManager.TaskDescription taskDescription =
+                                new ActivityManager.TaskDescription.Builder()
+                                    .setLabel("Simple Pomodoro")
+                                    .setPrimaryColor(taskColor)
+                                    .setBackgroundColor(taskColor)
+                                    .setStatusBarColor(Color.TRANSPARENT)
+                                    .setNavigationBarColor(Color.TRANSPARENT)
+                                    .build();
+                            activity.setTaskDescription(taskDescription);
+                        } catch (Exception ignored) {
+                            // Ignorar si la ventana no está disponible durante transición
+                        }
+                    };
+                    uiHandler.postDelayed(pendingTaskDescRunnable, 350L);
                 }
             } catch (Exception ignored) {
                 // Ignorar si la ventana no está disponible durante transición

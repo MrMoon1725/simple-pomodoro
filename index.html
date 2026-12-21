@@ -17,7 +17,11 @@
   <body>
     <div id="app" class="app">
       <div id="ambient-tide" class="ambient-tide" aria-hidden="true">
-        <div class="tide-horizon-glow"></div>
+        <div class="tide-horizon-glow">
+          <div class="tide-glow-layer tide-glow-focus"></div>
+          <div class="tide-glow-layer tide-glow-short"></div>
+          <div class="tide-glow-layer tide-glow-long"></div>
+        </div>
         <div class="tide-wave-stack">
           <canvas id="tide-wave-back" class="tide-wave tide-wave-back" width="480" height="160"></canvas>
           <canvas id="tide-wave-front" class="tide-wave tide-wave-front" width="480" height="160"></canvas>
@@ -203,9 +207,8 @@
             <circle class="orb-ripple orb-ripple-1" cx="180" cy="180" r="132" />
             <circle class="orb-ripple orb-ripple-2" cx="180" cy="180" r="132" />
             <circle class="orb-ripple orb-ripple-3" cx="180" cy="180" r="132" />
-            <path id="orb-track" class="orb-track" d="" />
-            <path id="orb-active" class="orb-active" d="" />
           </svg>
+          <canvas id="orb-canvas" class="orb-canvas" aria-hidden="true"></canvas>
 
           <time
             id="timer-display"
@@ -1079,7 +1082,7 @@
               <p class="group-label">Acerca de</p>
               <div class="about-row">
                 <span>Simple Pomodoro</span>
-                <span class="about-version">v3.0.4</span>
+                <span class="about-version">v3.1.0</span>
               </div>
             </section>
           </div>

@@ -79,7 +79,7 @@ import {
   type TimerNotificationPayload,
 } from './platform';
 
-const APP_VERSION = '3.0.4';
+const APP_VERSION = '3.1.0';
 initLogger(APP_VERSION, getPlatformName());
 
 function getEl<T extends HTMLElement | SVGElement>(id: string): T {
@@ -93,8 +93,7 @@ function getEl<T extends HTMLElement | SVGElement>(id: string): T {
 const root = document.documentElement;
 const phasePill = getEl<HTMLElement>('phase-pill');
 const orbStage = getEl<HTMLElement>('orb-stage');
-const orbTrack = getEl<SVGPathElement>('orb-track');
-const orbActive = getEl<SVGPathElement>('orb-active');
+const orbCanvas = getEl<HTMLCanvasElement>('orb-canvas');
 const timerDisplay = getEl<HTMLElement>('timer-display');
 const alarmRippleWrap = getEl<HTMLElement>('alarm-ripple-wrap');
 const btnStopAlarm = getEl<HTMLButtonElement>('btn-stop-alarm');
@@ -202,8 +201,10 @@ const diagnosticsStatus = getEl<HTMLElement>('diagnostics-status');
 const ambientTide = getEl<HTMLElement>('ambient-tide');
 const tideWaveBack = getEl<HTMLCanvasElement>('tide-wave-back');
 const tideWaveFront = getEl<HTMLCanvasElement>('tide-wave-front');
+const tideWaveBackCtx = tideWaveBack.getContext('2d');
+const tideWaveFrontCtx = tideWaveFront.getContext('2d');
 const engine = new PomodoroEngine(loadSettings(isMobileTouchEnvironment()));
-const fluidOrb = new FluidOrbController(orbStage, orbTrack, orbActive);
+const fluidOrb = new FluidOrbController(orbStage, orbCanvas);
 
 const TIDE_WAVE_PALETTES: Record<
   PhaseType,
@@ -222,6 +223,10 @@ const TIDE_WAVE_PALETTES: Record<
     front: ['rgba(200, 182, 255, 0.46)', 'rgba(154, 130, 238, 0.23)', 'rgba(78, 56, 152, 0.67)'],
   },
 };
+
+const tideWaveCache: Partial<
+  Record<PhaseType, { back: HTMLCanvasElement; front: HTMLCanvasElement }>
+> = {};
 
 function drawTideWaveLayer(
   canvas: HTMLCanvasElement,
@@ -269,10 +274,55 @@ function drawTideWaveLayer(
   ctx.restore();
 }
 
-function drawTideWaveCanvases(phase: PhaseType): void {
+function getOrCreateTideWavePair(phase: PhaseType): {
+  back: HTMLCanvasElement;
+  front: HTMLCanvasElement;
+} {
+  const existing = tideWaveCache[phase];
+  if (existing) {
+    return existing;
+  }
+  const back = document.createElement('canvas');
+  back.width = tideWaveBack.width;
+  back.height = tideWaveBack.height;
+  const front = document.createElement('canvas');
+  front.width = tideWaveFront.width;
+  front.height = tideWaveFront.height;
   const palette = TIDE_WAVE_PALETTES[phase];
-  drawTideWaveLayer(tideWaveBack, palette.back, 0.38, 6, true);
-  drawTideWaveLayer(tideWaveFront, palette.front, 0.44, 4, false);
+  drawTideWaveLayer(back, palette.back, 0.38, 6, true);
+  drawTideWaveLayer(front, palette.front, 0.44, 4, false);
+  const pair = { back, front };
+  tideWaveCache[phase] = pair;
+  return pair;
+}
+
+function drawTideWaveCanvases(phase: PhaseType): void {
+  const pair = getOrCreateTideWavePair(phase);
+  if (tideWaveBackCtx) {
+    tideWaveBackCtx.clearRect(0, 0, tideWaveBack.width, tideWaveBack.height);
+    tideWaveBackCtx.drawImage(pair.back, 0, 0);
+  }
+  if (tideWaveFrontCtx) {
+    tideWaveFrontCtx.clearRect(0, 0, tideWaveFront.width, tideWaveFront.height);
+    tideWaveFrontCtx.drawImage(pair.front, 0, 0);
+  }
+}
+
+function prewarmTideWaveCache(): void {
+  const phases: PhaseType[] = ['focus', 'shortBreak', 'longBreak'];
+  const warm = () => {
+    for (const phase of phases) {
+      getOrCreateTideWavePair(phase);
+    }
+  };
+  const win = window as Window & {
+    requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+  };
+  if (typeof win.requestIdleCallback === 'function') {
+    win.requestIdleCallback(warm, { timeout: 600 });
+  } else {
+    window.setTimeout(warm, 250);
+  }
 }
 
 const ALARM_REPEAT_INTERVAL_MS = 4000;
@@ -701,7 +751,27 @@ function buildTimerNotificationPayload(
   };
 }
 
-function syncNotification(snap: PomodoroSnapshot, formatted: string, force = false): void {
+let nativeNotifSyncTimer: number | null = null;
+let pendingNativeNotifPayload: TimerNotificationPayload | null = null;
+
+function flushNativeNotificationSync(): void {
+  if (nativeNotifSyncTimer !== null) {
+    window.clearTimeout(nativeNotifSyncTimer);
+    nativeNotifSyncTimer = null;
+  }
+  if (pendingNativeNotifPayload) {
+    const payload = pendingNativeNotifPayload;
+    pendingNativeNotifPayload = null;
+    syncTimerNotification(payload);
+  }
+}
+
+function syncNotification(
+  snap: PomodoroSnapshot,
+  formatted: string,
+  force = false,
+  defer = false,
+): void {
   const settings = engine.getSettings();
   const isAtStart = !snap.isRunning && snap.remainingMs >= snap.totalMs - 250;
 
@@ -721,7 +791,23 @@ function syncNotification(snap: PomodoroSnapshot, formatted: string, force = fal
     const key = `${snap.stepIndex}|${snap.isRunning}|${isAtStart}|${isAlarmRinging}|${timeToken}|${settings.notificationsEnabled}|${settings.soundEnabled}|${settings.soundProfile}|${settings.repeatAlarm}|${settings.alarmRepeatCount}|${settings.soundVolume}|${settings.alarmHapticsEnabled}|${settings.autoAdvance}`;
     if (force || key !== lastNativeSyncKey) {
       lastNativeSyncKey = key;
-      syncTimerNotification(buildTimerNotificationPayload(snap, formatted));
+      const payload = buildTimerNotificationPayload(snap, formatted);
+      if (defer && !force && !isAlarmRinging && snap.isRunning) {
+        pendingNativeNotifPayload = payload;
+        if (nativeNotifSyncTimer !== null) {
+          window.clearTimeout(nativeNotifSyncTimer);
+        }
+        nativeNotifSyncTimer = window.setTimeout(() => {
+          flushNativeNotificationSync();
+        }, 120);
+      } else {
+        if (nativeNotifSyncTimer !== null) {
+          window.clearTimeout(nativeNotifSyncTimer);
+          nativeNotifSyncTimer = null;
+        }
+        pendingNativeNotifPayload = null;
+        syncTimerNotification(payload);
+      }
     }
   }
 }
@@ -741,11 +827,12 @@ function updateBackgroundInterval(isRunning: boolean): void {
   }
 
   clearAodTickTimer();
-  if (isRunning && backgroundInterval === null) {
+  const shouldPollInBg = isRunning && document.hidden;
+  if (shouldPollInBg && backgroundInterval === null) {
     backgroundInterval = window.setInterval(() => {
       syncFrame();
-    }, 250);
-  } else if (!isRunning && backgroundInterval !== null) {
+    }, 1000);
+  } else if (!shouldPollInBg && backgroundInterval !== null) {
     window.clearInterval(backgroundInterval);
     backgroundInterval = null;
   }
@@ -802,7 +889,7 @@ function renderSegmentMarkers(count: number): HTMLButtonElement[] {
   return cachedSegmentButtons;
 }
 
-function render(): void {
+function render(deferNotification = false): void {
   const snap = engine.getSnapshot();
   const formatted = formatTime(snap.remainingMs);
 
@@ -811,6 +898,7 @@ function render(): void {
     lastRenderedDataPhase = snap.step.type;
     root.setAttribute('data-phase', snap.step.type);
     drawTideWaveCanvases(snap.step.type);
+    fluidOrb.setPhase(snap.step.type);
   }
   if (snap.isRunning !== lastRenderedRunning) {
     lastRenderedRunning = snap.isRunning;
@@ -896,7 +984,7 @@ function render(): void {
     renderHistoryStage(snap, formatted);
   }
 
-  syncNotification(snap, formatted);
+  syncNotification(snap, formatted, false, deferNotification);
 }
 
 function renderSoundState(enabled: boolean): void {
@@ -1188,7 +1276,6 @@ function stopRepeatingAlarm(animate = true): void {
   alarmRepeatCount = 0;
 
   if (!wasRinging) {
-    stopNativeAlarm();
     return;
   }
 
@@ -1438,7 +1525,7 @@ function handleNextPhase(): void {
   fluidOrb.triggerStartPulse();
   restartButtonWave('pulse-start');
   triggerTideMotion('is-tide-surge');
-  render();
+  render(true);
 
   if (historyDialog.open) {
     renderHistoryDialog();
@@ -1478,7 +1565,7 @@ function handlePreviousPhase(): boolean {
   } else {
     fluidOrb.triggerPausePulse();
   }
-  render();
+  render(true);
 
   if (historyDialog.open) {
     renderHistoryDialog();
@@ -2096,8 +2183,8 @@ function resetOrbSwipeVisual(): void {
     'is-sink-noop',
     'is-swiping',
   );
-  orbStage.style.removeProperty('--swipe-x');
-  orbStage.style.removeProperty('--swipe-progress');
+  timerDisplay.style.transform = '';
+  timerDisplay.style.opacity = '';
   orbSwipePointerId = null;
   orbSwipeActive = false;
   orbSwipeCanceled = false;
@@ -2314,8 +2401,8 @@ orbStage.addEventListener('pointermove', (event: PointerEvent) => {
     if (orbSwipeMoveRafId === null) {
       orbSwipeMoveRafId = window.requestAnimationFrame(() => {
         orbSwipeMoveRafId = null;
-        orbStage.style.setProperty('--swipe-x', `${pendingSwipeX.toFixed(1)}px`);
-        orbStage.style.setProperty('--swipe-progress', pendingSwipeProgress.toFixed(3));
+        timerDisplay.style.transform = `translate3d(${pendingSwipeX.toFixed(1)}px, 0, 0)`;
+        timerDisplay.style.opacity = (1 - pendingSwipeProgress * 0.38).toFixed(3);
       });
     }
     orbSwipeReadyHapticFired = false;
@@ -2327,8 +2414,8 @@ orbStage.addEventListener('pointermove', (event: PointerEvent) => {
   if (orbSwipeMoveRafId === null) {
     orbSwipeMoveRafId = window.requestAnimationFrame(() => {
       orbSwipeMoveRafId = null;
-      orbStage.style.setProperty('--swipe-x', `${pendingSwipeX.toFixed(1)}px`);
-      orbStage.style.setProperty('--swipe-progress', pendingSwipeProgress.toFixed(3));
+      timerDisplay.style.transform = `translate3d(${pendingSwipeX.toFixed(1)}px, 0, 0)`;
+      timerDisplay.style.opacity = (1 - pendingSwipeProgress * 0.38).toFixed(3);
     });
   }
   const ready = absDx >= ORB_SWIPE_COMMIT_PX;
@@ -2511,10 +2598,13 @@ document.addEventListener(
 // Re-sincronizar inmediatamente al regresar desde segundo plano
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') {
+    updateBackgroundInterval(engine.getSnapshot().isRunning);
     syncFrame();
     scheduleAodIdleCheck();
   } else {
     flushPendingHistory();
+    flushNativeNotificationSync();
+    updateBackgroundInterval(engine.getSnapshot().isRunning);
     clearAodIdleTimer();
     if (isAodActive && !isCapacitorNative() && Date.now() > aodLockTransitionUntil) {
       exitAodMode();
@@ -2615,6 +2705,7 @@ async function bootstrap(): Promise<void> {
     } else if (action === 'reset') {
       handleReset();
     } else if (action === 'stopAlarm') {
+      stopNativeAlarm();
       stopRepeatingAlarm(true);
     }
   });
@@ -2649,6 +2740,7 @@ async function bootstrap(): Promise<void> {
   });
   renderSettingsControls(initialSettings);
   render();
+  prewarmTideWaveCache();
   scheduleAodIdleCheck();
 }
 

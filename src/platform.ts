@@ -211,7 +211,6 @@ export function applyPhaseTheme(phase: PhaseType): void {
 
   if (isCapacitorNative()) {
     void WaterHaptics.setSystemPhaseColors(theme).catch(() => undefined);
-    void StatusBar.setStyle({ style: Style.Dark }).catch(() => undefined);
   }
 }
 

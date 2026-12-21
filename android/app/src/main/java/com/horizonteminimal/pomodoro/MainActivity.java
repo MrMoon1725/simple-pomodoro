@@ -42,6 +42,7 @@ public class MainActivity extends BridgeActivity {
     private float lastSafeBottomDp = 0f;
     private float lastSafeLeftDp = 0f;
     private float lastSafeRightDp = 0f;
+    private String lastPushedSafeInsetsKey = "";
 
     private final BroadcastReceiver screenStateReceiver = new BroadcastReceiver() {
         @Override
@@ -381,6 +382,18 @@ public class MainActivity extends BridgeActivity {
         if (getBridge() == null || getBridge().getWebView() == null) {
             return;
         }
+        final String key = String.format(
+            java.util.Locale.ROOT,
+            "%.1f|%.1f|%.1f|%.1f",
+            lastSafeTopDp,
+            lastSafeBottomDp,
+            lastSafeLeftDp,
+            lastSafeRightDp
+        );
+        if (key.equals(lastPushedSafeInsetsKey)) {
+            return;
+        }
+        lastPushedSafeInsetsKey = key;
         final String js = String.format(
             java.util.Locale.ROOT,
             "document.documentElement.style.setProperty('--safe-top','%.1fpx');"
