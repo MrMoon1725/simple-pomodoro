@@ -77,7 +77,7 @@ import {
   type TimerNotificationPayload,
 } from './platform';
 
-const APP_VERSION = '2.9.4';
+const APP_VERSION = '2.9.5';
 initLogger(APP_VERSION, getPlatformName());
 
 function getEl<T extends HTMLElement | SVGElement>(id: string): T {
@@ -91,6 +91,7 @@ function getEl<T extends HTMLElement | SVGElement>(id: string): T {
 const root = document.documentElement;
 const phasePill = getEl<HTMLElement>('phase-pill');
 const orbStage = getEl<HTMLElement>('orb-stage');
+const orbSwipeLabel = getEl<HTMLElement>('orb-swipe-label');
 const orbTrack = getEl<SVGPathElement>('orb-track');
 const orbActive = getEl<SVGPathElement>('orb-active');
 const timerDisplay = getEl<HTMLElement>('timer-display');
@@ -1279,6 +1280,32 @@ function handleNextPhase(): void {
   }
 }
 
+function handlePreviousPhase(): void {
+  stopRepeatingAlarm();
+  unlockAudio();
+  const settings = engine.getSettings();
+  const beforeSnap = engine.getSnapshot();
+
+  hapticPhaseSwitch(settings.hapticsEnabled);
+  engine.previousPhase(Date.now(), beforeSnap.isRunning);
+  const nextSnap = engine.getSnapshot();
+  logEvent('timer', `Fase anterior: ${beforeSnap.step.label} → ${nextSnap.step.label}`);
+  if (settings.soundEnabled) {
+    playPhaseTransitionSound(nextSnap.step.type);
+  }
+  if (nextSnap.isRunning) {
+    fluidOrb.triggerStartPulse();
+    restartButtonWave('pulse-start');
+  } else {
+    fluidOrb.triggerPausePulse();
+  }
+  render();
+
+  if (historyDialog.open) {
+    renderHistoryDialog();
+  }
+}
+
 function isPhaseAtFull(snap = engine.getSnapshot()): boolean {
   return !snap.isRunning && snap.remainingMs >= snap.totalMs - 250;
 }
@@ -1873,7 +1900,13 @@ function clearOrbHoldTimers(): void {
 
 function resetOrbSwipeVisual(): void {
   clearOrbHoldTimers();
-  orbStage.classList.remove('is-pressing', 'is-sink-noop', 'is-swiping', 'is-swipe-ready');
+  orbStage.classList.remove(
+    'is-pressing',
+    'is-sink-noop',
+    'is-swiping',
+    'is-swipe-ready',
+    'is-swipe-prev',
+  );
   orbStage.style.removeProperty('--swipe-x');
   orbStage.style.removeProperty('--swipe-progress');
   orbSwipePointerId = null;
@@ -1967,8 +2000,13 @@ function finishOrbSwipe(event: PointerEvent, canceled: boolean): void {
     absDx >= ORB_SWIPE_COMMIT_PX ||
     (absDx >= ORB_SWIPE_FLICK_MIN_PX && velocity >= ORB_SWIPE_FLICK_VELOCITY)
   ) {
-    handleNextPhase();
-    triggerTimerSwipeIn(dx < 0 ? 'left' : 'right');
+    if (dx < 0) {
+      handleNextPhase();
+      triggerTimerSwipeIn('left');
+    } else {
+      handlePreviousPhase();
+      triggerTimerSwipeIn('right');
+    }
   }
 }
 
@@ -2087,7 +2125,10 @@ orbStage.addEventListener('pointermove', (event: PointerEvent) => {
       // Ignorar si el puntero no admite captura
     }
   }
-  const sign = dx < 0 ? -1 : 1;
+  const isPrev = dx > 0;
+  orbStage.classList.toggle('is-swipe-prev', isPrev);
+  orbSwipeLabel.textContent = isPrev ? 'Anterior' : 'Siguiente';
+  const sign = isPrev ? 1 : -1;
   const absDx = Math.abs(dx);
   const damped = sign * Math.min(ORB_SWIPE_MAX_DRAG_PX, absDx * 0.65);
   const progress = Math.min(1, absDx / ORB_SWIPE_COMMIT_PX);

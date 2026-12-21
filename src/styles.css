@@ -518,6 +518,10 @@ html.is-electron .icon-btn {
   flex-shrink: 0;
 }
 
+.orb-stage.is-swipe-prev .orb-swipe-icon {
+  transform: scaleX(-1);
+}
+
 .orb-stage.is-holding .orb-active {
   stroke-width: 11;
 }
@@ -969,8 +973,8 @@ html.is-gesture-only .orb-stage {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  margin-top: 2px;
+  gap: clamp(10px, 2.2dvh, 20px);
+  margin-top: 0;
 }
 
 .segment-markers {
@@ -982,7 +986,7 @@ html.is-gesture-only .orb-stage {
 
 .segment-btn {
   min-width: 36px;
-  height: 36px;
+  height: 28px;
   padding: 0 6px;
   border: none;
   border-radius: var(--radius-pill);
@@ -1024,7 +1028,7 @@ html.is-gesture-only .orb-stage {
   min-width: 176px;
   height: clamp(54px, 7.2dvh, 66px);
   padding: 0 44px;
-  margin-top: 6px;
+  margin-top: 0;
   margin-inline: auto;
   border-radius: var(--radius-pill);
   border: 1.5px solid var(--border-control);
@@ -2321,6 +2325,7 @@ html.is-native .settings-dialog {
 
   .cycle-footer {
     margin-top: 0;
+    gap: 10px;
   }
 
   .cycle-reset-btn {
