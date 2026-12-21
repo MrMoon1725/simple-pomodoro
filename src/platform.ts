@@ -151,6 +151,26 @@ export function isCapacitorNative(): boolean {
   return Capacitor.isNativePlatform();
 }
 
+export function isMobileTouchEnvironment(): boolean {
+  if (isCapacitorNative()) {
+    return true;
+  }
+  if (isElectron()) {
+    return false;
+  }
+  const ua = globalThis.navigator?.userAgent ?? '';
+  if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) {
+    return true;
+  }
+  try {
+    return Boolean(
+      window.matchMedia?.('(pointer: coarse)').matches && window.innerWidth <= 900,
+    );
+  } catch {
+    return false;
+  }
+}
+
 export async function initPlatform(): Promise<{ alwaysOnTop: boolean }> {
   let alwaysOnTop = false;
 

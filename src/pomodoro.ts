@@ -240,18 +240,32 @@ export function sanitizeSettings(raw: Partial<PomodoroSettings> | null | undefin
   };
 }
 
-export function loadSettings(): PomodoroSettings {
+const V3_GESTURE_DEFAULT_KEY = 'simple_pomodoro_v3_gesture_default';
+
+export function loadSettings(defaultGestureOnly = false): PomodoroSettings {
   try {
     const raw =
       globalThis.localStorage?.getItem(STORAGE_KEY) ??
       globalThis.localStorage?.getItem(LEGACY_STORAGE_KEY);
     if (!raw) {
-      return { ...DEFAULT_SETTINGS };
+      if (defaultGestureOnly) {
+        globalThis.localStorage?.setItem(V3_GESTURE_DEFAULT_KEY, '1');
+      }
+      return { ...DEFAULT_SETTINGS, gestureOnlyMode: defaultGestureOnly };
     }
     const parsed = JSON.parse(raw) as Partial<PomodoroSettings>;
-    return sanitizeSettings(parsed);
+    const sanitized = sanitizeSettings(parsed);
+    if (
+      defaultGestureOnly &&
+      globalThis.localStorage?.getItem(V3_GESTURE_DEFAULT_KEY) !== '1'
+    ) {
+      sanitized.gestureOnlyMode = true;
+      saveSettings(sanitized);
+      globalThis.localStorage?.setItem(V3_GESTURE_DEFAULT_KEY, '1');
+    }
+    return sanitized;
   } catch {
-    return { ...DEFAULT_SETTINGS };
+    return { ...DEFAULT_SETTINGS, gestureOnlyMode: defaultGestureOnly };
   }
 }
 

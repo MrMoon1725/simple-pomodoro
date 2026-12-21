@@ -64,6 +64,7 @@ import {
   initPlatform,
   isCapacitorNative,
   isElectron,
+  isMobileTouchEnvironment,
   notifyPhaseComplete,
   playNativeAlarm,
   setNativeAlarmVolume,
@@ -77,7 +78,7 @@ import {
   type TimerNotificationPayload,
 } from './platform';
 
-const APP_VERSION = '2.9.6';
+const APP_VERSION = '3.0.0';
 initLogger(APP_VERSION, getPlatformName());
 
 function getEl<T extends HTMLElement | SVGElement>(id: string): T {
@@ -198,13 +199,30 @@ const btnExportLogs = getEl<HTMLButtonElement>('btn-export-logs');
 const btnCopyLogs = getEl<HTMLButtonElement>('btn-copy-logs');
 const diagnosticsStatus = getEl<HTMLElement>('diagnostics-status');
 
-const engine = new PomodoroEngine(loadSettings());
+const ambientTide = getEl<HTMLElement>('ambient-tide');
+const engine = new PomodoroEngine(loadSettings(isMobileTouchEnvironment()));
 const fluidOrb = new FluidOrbController(orbStage, orbTrack, orbActive);
 
 const ALARM_REPEAT_INTERVAL_MS = 4000;
 const AOD_SHIFT_INTERVAL_MS = 45_000;
 const AOD_HINT_HIDE_MS = 5_000;
 const AOD_PAUSE_KEEP_ON_MS = 900_000; // 15 min safety auto-release while paused
+
+let tideMotionTimer: number | null = null;
+
+function triggerTideMotion(kind: 'is-tide-surge' | 'is-tide-recede'): void {
+  if (tideMotionTimer !== null) {
+    window.clearTimeout(tideMotionTimer);
+    tideMotionTimer = null;
+  }
+  ambientTide.classList.remove('is-tide-surge', 'is-tide-recede');
+  void ambientTide.offsetWidth;
+  ambientTide.classList.add(kind);
+  tideMotionTimer = window.setTimeout(() => {
+    ambientTide.classList.remove('is-tide-surge', 'is-tide-recede');
+    tideMotionTimer = null;
+  }, 660);
+}
 
 let isAlarmRinging = false;
 let alarmRepeatCount = 0;
@@ -678,6 +696,7 @@ function render(): void {
   const formatted = formatTime(snap.remainingMs);
 
   root.setAttribute('data-phase', snap.step.type);
+  root.classList.toggle('is-timer-running', snap.isRunning);
 
   if (isAodActive) {
     fluidOrb.setState(snap.progress, snap.isRunning);
@@ -697,6 +716,7 @@ function render(): void {
     return;
   }
 
+  ambientTide.style.setProperty('--tide-progress', snap.progress.toFixed(4));
   phasePill.textContent = snap.step.label;
   timerDisplay.textContent = formatted;
 
@@ -1217,6 +1237,7 @@ function handleToggle(): void {
     hapticDropletStart(settings.hapticsEnabled);
     fluidOrb.triggerStartPulse();
     restartButtonWave('pulse-start');
+    triggerTideMotion('is-tide-surge');
   } else {
     if (settings.soundEnabled) {
       playPauseSound();
@@ -1224,6 +1245,7 @@ function handleToggle(): void {
     hapticDropletPause(settings.hapticsEnabled);
     fluidOrb.triggerPausePulse();
     restartButtonWave('pulse-pause');
+    triggerTideMotion('is-tide-recede');
   }
 
   render();
@@ -1263,6 +1285,7 @@ function handleNextPhase(): void {
   }
   fluidOrb.triggerStartPulse();
   restartButtonWave('pulse-start');
+  triggerTideMotion('is-tide-surge');
   render();
 
   if (historyDialog.open) {
@@ -1299,6 +1322,7 @@ function handlePreviousPhase(): boolean {
   if (nextSnap.isRunning) {
     fluidOrb.triggerStartPulse();
     restartButtonWave('pulse-start');
+    triggerTideMotion('is-tide-surge');
   } else {
     fluidOrb.triggerPausePulse();
   }
@@ -1343,6 +1367,7 @@ function handleReset(): void {
   engine.resetPhase();
   logEvent('timer', `Fase reiniciada (${beforeSnap.step.label})`);
   fluidOrb.triggerPausePulse();
+  triggerTideMotion('is-tide-recede');
   render();
 
   if (historyDialog.open) {
@@ -1375,6 +1400,7 @@ function handleResetCycle(): void {
   engine.resetCycle();
   logEvent('timer', `Ciclo reiniciado desde ${beforeSnap.step.label}`);
   fluidOrb.triggerPausePulse();
+  triggerTideMotion('is-tide-recede');
 
   if (cycleSpinTimer !== null) {
     window.clearTimeout(cycleSpinTimer);
