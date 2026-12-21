@@ -77,7 +77,7 @@ import {
   type TimerNotificationPayload,
 } from './platform';
 
-const APP_VERSION = '2.7.2';
+const APP_VERSION = '2.8.0';
 initLogger(APP_VERSION, getPlatformName());
 
 function getEl<T extends HTMLElement | SVGElement>(id: string): T {
@@ -1789,8 +1789,146 @@ btnPreviewAod.addEventListener('click', () => {
   }, 220);
 });
 
+const ORB_SWIPE_ACTIVATE_PX = 12;
+const ORB_SWIPE_COMMIT_PX = 56;
+const ORB_SWIPE_MAX_DRAG_PX = 68;
+const ORB_SWIPE_FLICK_MIN_PX = 34;
+const ORB_SWIPE_FLICK_VELOCITY = 0.45;
+
+let orbSwipePointerId: number | null = null;
+let orbSwipeStartX = 0;
+let orbSwipeStartY = 0;
+let orbSwipeStartTime = 0;
+let orbSwipeActive = false;
+let orbSwipeCanceled = false;
+let orbSwipeReadyHapticFired = false;
+let orbSwipeGuardUntil = 0;
+let timerSwipeAnimTimer: number | null = null;
+
+function resetOrbSwipeVisual(): void {
+  orbStage.classList.remove('is-swiping', 'is-swipe-ready');
+  orbStage.style.removeProperty('--swipe-x');
+  orbStage.style.removeProperty('--swipe-progress');
+  orbSwipePointerId = null;
+  orbSwipeActive = false;
+  orbSwipeCanceled = false;
+  orbSwipeReadyHapticFired = false;
+}
+
+function triggerTimerSwipeIn(direction: 'left' | 'right'): void {
+  if (timerSwipeAnimTimer !== null) {
+    window.clearTimeout(timerSwipeAnimTimer);
+    timerSwipeAnimTimer = null;
+  }
+  timerDisplay.classList.remove('is-swipe-in-left', 'is-swipe-in-right');
+  void timerDisplay.offsetWidth;
+  timerDisplay.classList.add(direction === 'left' ? 'is-swipe-in-left' : 'is-swipe-in-right');
+  timerSwipeAnimTimer = window.setTimeout(() => {
+    timerDisplay.classList.remove('is-swipe-in-left', 'is-swipe-in-right');
+    timerSwipeAnimTimer = null;
+  }, 320);
+}
+
+function finishOrbSwipe(event: PointerEvent, canceled: boolean): void {
+  if (event.pointerId !== orbSwipePointerId) {
+    return;
+  }
+  if (orbStage.hasPointerCapture(event.pointerId)) {
+    try {
+      orbStage.releasePointerCapture(event.pointerId);
+    } catch {
+      // Ignorar si la captura ya se liberó
+    }
+  }
+  const wasActive = orbSwipeActive;
+  const dx = event.clientX - orbSwipeStartX;
+  const elapsed = Math.max(1, performance.now() - orbSwipeStartTime);
+  resetOrbSwipeVisual();
+  if (canceled || !wasActive || isAlarmRinging || isAodActive) {
+    return;
+  }
+  const absDx = Math.abs(dx);
+  const velocity = absDx / elapsed;
+  orbSwipeGuardUntil = Date.now() + 450;
+  if (
+    absDx >= ORB_SWIPE_COMMIT_PX ||
+    (absDx >= ORB_SWIPE_FLICK_MIN_PX && velocity >= ORB_SWIPE_FLICK_VELOCITY)
+  ) {
+    handleNextPhase();
+    triggerTimerSwipeIn(dx < 0 ? 'left' : 'right');
+  }
+}
+
+orbStage.addEventListener('pointerdown', (event: PointerEvent) => {
+  if (
+    isAodActive ||
+    Date.now() < aodWakeGuardUntil ||
+    isAlarmRinging ||
+    settingsDialog.open ||
+    historyDialog.open ||
+    downloadDialog.open ||
+    orbSwipePointerId !== null
+  ) {
+    return;
+  }
+  if (event.pointerType === 'mouse' && event.button !== 0) {
+    return;
+  }
+  if (event.target instanceof Element && event.target.closest('#alarm-ripple-wrap')) {
+    return;
+  }
+  orbSwipePointerId = event.pointerId;
+  orbSwipeStartX = event.clientX;
+  orbSwipeStartY = event.clientY;
+  orbSwipeStartTime = performance.now();
+  orbSwipeActive = false;
+  orbSwipeCanceled = false;
+  orbSwipeReadyHapticFired = false;
+});
+
+orbStage.addEventListener('pointermove', (event: PointerEvent) => {
+  if (event.pointerId !== orbSwipePointerId || orbSwipeCanceled) {
+    return;
+  }
+  const dx = event.clientX - orbSwipeStartX;
+  const dy = event.clientY - orbSwipeStartY;
+  if (!orbSwipeActive) {
+    if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) {
+      orbSwipeCanceled = true;
+      return;
+    }
+    if (Math.abs(dx) < ORB_SWIPE_ACTIVATE_PX || Math.abs(dx) <= Math.abs(dy) * 1.15) {
+      return;
+    }
+    orbSwipeActive = true;
+    orbStage.classList.add('is-swiping');
+    try {
+      orbStage.setPointerCapture(event.pointerId);
+    } catch {
+      // Ignorar si el puntero no admite captura
+    }
+  }
+  const sign = dx < 0 ? -1 : 1;
+  const absDx = Math.abs(dx);
+  const damped = sign * Math.min(ORB_SWIPE_MAX_DRAG_PX, absDx * 0.65);
+  const progress = Math.min(1, absDx / ORB_SWIPE_COMMIT_PX);
+  orbStage.style.setProperty('--swipe-x', `${damped.toFixed(1)}px`);
+  orbStage.style.setProperty('--swipe-progress', progress.toFixed(3));
+  const ready = absDx >= ORB_SWIPE_COMMIT_PX;
+  orbStage.classList.toggle('is-swipe-ready', ready);
+  if (ready && !orbSwipeReadyHapticFired) {
+    orbSwipeReadyHapticFired = true;
+    hapticTap(engine.getSettings().hapticsEnabled);
+  } else if (!ready) {
+    orbSwipeReadyHapticFired = false;
+  }
+});
+
+orbStage.addEventListener('pointerup', (event: PointerEvent) => finishOrbSwipe(event, false));
+orbStage.addEventListener('pointercancel', (event: PointerEvent) => finishOrbSwipe(event, true));
+
 orbStage.addEventListener('dblclick', () => {
-  if (Date.now() < aodWakeGuardUntil + 400) {
+  if (Date.now() < aodWakeGuardUntil + 400 || Date.now() < orbSwipeGuardUntil) {
     return;
   }
   if (!isAodActive && !isAlarmRinging) {
