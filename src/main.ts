@@ -77,7 +77,7 @@ import {
   type TimerNotificationPayload,
 } from './platform';
 
-const APP_VERSION = '2.9.2';
+const APP_VERSION = '2.9.3';
 initLogger(APP_VERSION, getPlatformName());
 
 function getEl<T extends HTMLElement | SVGElement>(id: string): T {
@@ -1822,11 +1822,11 @@ const ORB_SWIPE_COMMIT_PX = 56;
 const ORB_SWIPE_MAX_DRAG_PX = 68;
 const ORB_SWIPE_FLICK_MIN_PX = 34;
 const ORB_SWIPE_FLICK_VELOCITY = 0.45;
-const ORB_TAP_MAX_DURATION_MS = 600;
+const ORB_TAP_MAX_DURATION_MS = 450;
 const ORB_TAP_MAX_MOVE_PX = 12;
-const ORB_HOLD_VISUAL_DELAY_MS = 240;
-const ORB_HOLD_MID_HAPTIC_MS = 1120;
-const ORB_HOLD_RESET_MS = 2000;
+const ORB_HOLD_VISUAL_DELAY_MS = 180;
+const ORB_HOLD_MID_HAPTIC_MS = 590;
+const ORB_HOLD_RESET_MS = 1000;
 
 let orbSwipePointerId: number | null = null;
 let orbSwipeStartX = 0;
