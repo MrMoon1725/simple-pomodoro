@@ -79,7 +79,7 @@ import {
   type TimerNotificationPayload,
 } from './platform';
 
-const APP_VERSION = '3.1.0';
+const APP_VERSION = '3.1.1';
 initLogger(APP_VERSION, getPlatformName());
 
 function getEl<T extends HTMLElement | SVGElement>(id: string): T {
@@ -111,7 +111,6 @@ const btnSettings = getEl<HTMLButtonElement>('btn-settings');
 
 const toggleRippleWrap = getEl<HTMLElement>('toggle-ripple-wrap');
 const btnToggle = getEl<HTMLButtonElement>('btn-toggle');
-const btnToggleLabel = getEl<HTMLElement>('btn-toggle-label');
 const iconPlay = getEl<SVGElement>('icon-play');
 const iconPause = getEl<SVGElement>('icon-pause');
 const btnNext = getEl<HTMLButtonElement>('btn-next');
@@ -941,7 +940,9 @@ function render(deferNotification = false): void {
   }
 
   if (btnToggle.getAttribute('aria-pressed') !== String(snap.isRunning)) {
-    btnToggleLabel.textContent = snap.isRunning ? 'Pausar' : 'Iniciar';
+    const toggleText = snap.isRunning ? 'Pausar (Espacio)' : 'Iniciar (Espacio)';
+    btnToggle.setAttribute('aria-label', toggleText);
+    btnToggle.title = toggleText;
     setHidden(iconPlay, snap.isRunning);
     setHidden(iconPause, !snap.isRunning);
     btnToggle.setAttribute('aria-pressed', String(snap.isRunning));
