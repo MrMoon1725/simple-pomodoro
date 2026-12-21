@@ -77,7 +77,7 @@ import {
   type TimerNotificationPayload,
 } from './platform';
 
-const APP_VERSION = '2.9.1';
+const APP_VERSION = '2.9.2';
 initLogger(APP_VERSION, getPlatformName());
 
 function getEl<T extends HTMLElement | SVGElement>(id: string): T {
@@ -1824,9 +1824,9 @@ const ORB_SWIPE_FLICK_MIN_PX = 34;
 const ORB_SWIPE_FLICK_VELOCITY = 0.45;
 const ORB_TAP_MAX_DURATION_MS = 600;
 const ORB_TAP_MAX_MOVE_PX = 12;
-const ORB_HOLD_VISUAL_DELAY_MS = 280;
-const ORB_HOLD_MID_HAPTIC_MS = 1600;
-const ORB_HOLD_RESET_MS = 3000;
+const ORB_HOLD_VISUAL_DELAY_MS = 240;
+const ORB_HOLD_MID_HAPTIC_MS = 1120;
+const ORB_HOLD_RESET_MS = 2000;
 
 let orbSwipePointerId: number | null = null;
 let orbSwipeStartX = 0;
@@ -1838,6 +1838,7 @@ let orbSwipeReadyHapticFired = false;
 let orbHoldVisualTimer: number | null = null;
 let orbHoldMidHapticTimer: number | null = null;
 let orbHoldResetTimer: number | null = null;
+let orbHoldRafId: number | null = null;
 let orbLongPressTriggered = false;
 let timerSwipeAnimTimer: number | null = null;
 
@@ -1854,6 +1855,11 @@ function clearOrbHoldTimers(): void {
     window.clearTimeout(orbHoldResetTimer);
     orbHoldResetTimer = null;
   }
+  if (orbHoldRafId !== null) {
+    window.cancelAnimationFrame(orbHoldRafId);
+    orbHoldRafId = null;
+  }
+  fluidOrb.setHoldProgress(null);
   orbStage.classList.remove('is-holding');
 }
 
@@ -1980,6 +1986,24 @@ orbStage.addEventListener('pointerdown', (event: PointerEvent) => {
     }
     orbStage.classList.add('is-holding');
     hapticTap(engine.getSettings().hapticsEnabled);
+    const holdStart = performance.now();
+    const fillDuration = ORB_HOLD_RESET_MS - ORB_HOLD_VISUAL_DELAY_MS;
+    const animateHoldRing = (now: number) => {
+      if (orbSwipePointerId === null || orbSwipeActive || orbSwipeCanceled) {
+        orbHoldRafId = null;
+        fluidOrb.setHoldProgress(null);
+        return;
+      }
+      const ratio = Math.min(1, Math.max(0, (now - holdStart) / fillDuration));
+      fluidOrb.setHoldProgress(ratio);
+      if (ratio < 1) {
+        orbHoldRafId = window.requestAnimationFrame(animateHoldRing);
+      } else {
+        orbHoldRafId = null;
+      }
+    };
+    fluidOrb.setHoldProgress(0.01);
+    orbHoldRafId = window.requestAnimationFrame(animateHoldRing);
   }, ORB_HOLD_VISUAL_DELAY_MS);
 
   orbHoldMidHapticTimer = window.setTimeout(() => {

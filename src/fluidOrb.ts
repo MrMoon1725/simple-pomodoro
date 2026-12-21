@@ -15,6 +15,7 @@ export class FluidOrbController {
   private readonly reducedMotionQuery: MediaQueryList;
 
   private progress = 0;
+  private holdProgress: number | null = null;
   private isRunning = false;
   private wavePhase = 0;
   private breathPhase = 0;
@@ -73,6 +74,17 @@ export class FluidOrbController {
 
     if (this.shouldKeepAnimating() && this.rafId === null) {
       this.startLoop();
+    }
+  }
+
+  public setHoldProgress(progress: number | null): void {
+    const next = progress === null ? null : Math.max(0, Math.min(1, progress));
+    if (this.holdProgress === next) {
+      return;
+    }
+    this.holdProgress = next;
+    if (!this.suspended) {
+      this.draw();
     }
   }
 
@@ -183,16 +195,19 @@ export class FluidOrbController {
       this.buildPath(-Math.PI / 2, Math.PI * 2, true, rawAmplitude, breathOffset),
     );
 
-    // Arco activo representando el tiempo restante en sentido horario
-    const remainingRatio = Math.max(0, Math.min(1, 1 - this.progress));
-    if (remainingRatio <= 0.002) {
+    // Arco activo: progreso de retención (si está activo) o tiempo restante en sentido horario
+    const activeRatio =
+      this.holdProgress !== null
+        ? this.holdProgress
+        : Math.max(0, Math.min(1, 1 - this.progress));
+    if (activeRatio <= 0.002) {
       this.activePath.setAttribute('d', '');
       this.activePath.style.opacity = '0';
       return;
     }
 
     this.activePath.style.opacity = '1';
-    if (remainingRatio >= 0.999) {
+    if (activeRatio >= 0.999) {
       this.activePath.setAttribute(
         'd',
         this.buildPath(-Math.PI / 2, Math.PI * 2, true, rawAmplitude, breathOffset),
@@ -200,7 +215,7 @@ export class FluidOrbController {
       return;
     }
 
-    const sweep = remainingRatio * Math.PI * 2;
+    const sweep = activeRatio * Math.PI * 2;
     this.activePath.setAttribute(
       'd',
       this.buildPath(-Math.PI / 2, sweep, false, rawAmplitude, breathOffset),

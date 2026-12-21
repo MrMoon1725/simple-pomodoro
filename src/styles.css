@@ -513,80 +513,8 @@ html.is-electron .icon-btn {
   flex-shrink: 0;
 }
 
-.orb-hold-hint {
-  position: absolute;
-  bottom: 15%;
-  left: 50%;
-  z-index: 2;
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 12px;
-  border-radius: 14px;
-  background-color: var(--surface-elevated);
-  border: 1px solid var(--border-control);
-  color: var(--text-primary);
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  pointer-events: none;
-  opacity: 0;
-  transform: translate3d(-50%, 6px, 0) scale(0.92);
-  transition:
-    opacity 160ms ease,
-    transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.orb-stage.is-holding .orb-hold-hint {
-  opacity: 1;
-  transform: translate3d(-50%, 0, 0) scale(1);
-}
-
-.orb-hold-row {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.orb-hold-icon {
-  width: 13px;
-  height: 13px;
-  color: var(--phase-color);
-  flex-shrink: 0;
-}
-
-.orb-hold-bar {
-  width: 100%;
-  min-width: 132px;
-  height: 4px;
-  border-radius: var(--radius-pill);
-  background-color: var(--surface-track);
-  overflow: hidden;
-}
-
-.orb-hold-fill {
-  width: 100%;
-  height: 100%;
-  border-radius: var(--radius-pill);
-  background-color: var(--phase-color);
-  transform: scaleX(0);
-  transform-origin: left center;
-}
-
-.orb-stage.is-holding .orb-hold-fill {
-  animation: orbHoldFill 2720ms linear forwards;
-}
-
-@keyframes orbHoldFill {
-  0% {
-    transform: scaleX(0);
-  }
-  100% {
-    transform: scaleX(1);
-  }
+.orb-stage.is-holding .orb-active {
+  stroke-width: 11;
 }
 
 .timer-display.is-reset-pop {
@@ -1072,9 +1000,9 @@ html.is-gesture-only .orb-stage {
 }
 
 .cycle-reset-btn {
-  min-width: 88px;
-  height: 42px;
-  padding: 0 28px;
+  min-width: 176px;
+  height: clamp(54px, 7.2dvh, 66px);
+  padding: 0 44px;
   margin-top: 6px;
   margin-inline: auto;
   border-radius: var(--radius-pill);
@@ -1095,8 +1023,8 @@ html.is-gesture-only .orb-stage {
 }
 
 .cycle-reset-icon {
-  width: 22px;
-  height: 22px;
+  width: 30px;
+  height: 30px;
   flex-shrink: 0;
 }
 
@@ -2375,9 +2303,9 @@ html.is-native .settings-dialog {
   }
 
   .cycle-reset-btn {
-    min-width: 72px;
-    height: 34px;
-    padding: 0 22px;
+    min-width: 120px;
+    height: 44px;
+    padding: 0 32px;
   }
 }
 
