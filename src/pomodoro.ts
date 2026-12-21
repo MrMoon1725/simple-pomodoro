@@ -27,6 +27,7 @@ export interface PomodoroSettings {
   aodEnabled: boolean;
   aodTimeoutSeconds: AodTimeoutSeconds;
   aodOnLockEnabled: boolean;
+  gestureOnlyMode: boolean;
 }
 
 export interface PresetConfig {
@@ -84,6 +85,7 @@ export const DEFAULT_SETTINGS: Readonly<PomodoroSettings> = {
   aodEnabled: true,
   aodTimeoutSeconds: 15,
   aodOnLockEnabled: true,
+  gestureOnlyMode: false,
 };
 
 export const PRESETS: readonly PresetConfig[] = [
@@ -231,6 +233,10 @@ export function sanitizeSettings(raw: Partial<PomodoroSettings> | null | undefin
       typeof raw?.aodOnLockEnabled === 'boolean'
         ? raw.aodOnLockEnabled
         : DEFAULT_SETTINGS.aodOnLockEnabled,
+    gestureOnlyMode:
+      typeof raw?.gestureOnlyMode === 'boolean'
+        ? raw.gestureOnlyMode
+        : DEFAULT_SETTINGS.gestureOnlyMode,
   };
 }
 

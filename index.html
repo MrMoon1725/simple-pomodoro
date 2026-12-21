@@ -220,6 +220,28 @@
             <span>Siguiente</span>
           </div>
 
+          <div id="orb-hold-hint" class="orb-hold-hint" aria-hidden="true">
+            <div class="orb-hold-row">
+              <svg
+                class="orb-hold-icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.4"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                <path d="M3 3v5h5" />
+              </svg>
+              <span>Mantén 3 s para reiniciar</span>
+            </div>
+            <div class="orb-hold-bar">
+              <div class="orb-hold-fill"></div>
+            </div>
+          </div>
+
           <div id="alarm-ripple-wrap" class="alarm-ripple-wrap" hidden>
             <span class="alarm-wave-ring alarm-wave-1" aria-hidden="true"></span>
             <span class="alarm-wave-ring alarm-wave-2" aria-hidden="true"></span>
@@ -902,13 +924,33 @@
             data-settings-panel="system"
             hidden
           >
+            <section class="settings-card" aria-label="Control por gestos">
+              <p class="group-label">Control por gestos</p>
+              <div class="toggle-row">
+                <div class="toggle-text-col">
+                  <span id="label-gesture-only" class="toggle-label">Modo solo gestos</span>
+                  <span class="toggle-hint">Oculta los botones. Toca para pausar, desliza para avanzar, mantén 3 s para reiniciar</span>
+                </div>
+                <button
+                  id="toggle-gesture-only"
+                  class="switch"
+                  type="button"
+                  role="switch"
+                  aria-checked="false"
+                  aria-labelledby="label-gesture-only"
+                >
+                  <span class="switch-thumb" aria-hidden="true"></span>
+                </button>
+              </div>
+            </section>
+
             <section class="settings-card aod-settings-card" aria-label="Pantalla Always-On (OLED)">
               <p class="group-label">Pantalla Always-On (OLED)</p>
 
               <div class="toggle-row">
                 <div class="toggle-text-col">
-                  <span id="label-aod" class="toggle-label">Always-On automático</span>
-                  <span class="toggle-hint">Negro puro OLED, brillo automático y anti-quemado</span>
+                  <span id="label-aod" class="toggle-label">Always-On Display</span>
+                  <span class="toggle-hint">Desactívalo para deshabilitar por completo el modo Always-On</span>
                 </div>
                 <button
                   id="toggle-aod"
@@ -1064,7 +1106,7 @@
               <p class="group-label">Acerca de</p>
               <div class="about-row">
                 <span>Simple Pomodoro</span>
-                <span class="about-version">v2.8.1</span>
+                <span class="about-version">v2.9.0</span>
               </div>
             </section>
           </div>

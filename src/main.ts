@@ -77,7 +77,7 @@ import {
   type TimerNotificationPayload,
 } from './platform';
 
-const APP_VERSION = '2.8.1';
+const APP_VERSION = '2.9.0';
 initLogger(APP_VERSION, getPlatformName());
 
 function getEl<T extends HTMLElement | SVGElement>(id: string): T {
@@ -184,6 +184,7 @@ const aodTimer = getEl<HTMLElement>('aod-timer');
 const aodProgressFill = getEl<HTMLElement>('aod-progress-fill');
 const aodStatusPill = getEl<HTMLElement>('aod-status-pill');
 const aodHint = getEl<HTMLElement>('aod-hint');
+const toggleGestureOnly = getEl<HTMLButtonElement>('toggle-gesture-only');
 const toggleAod = getEl<HTMLButtonElement>('toggle-aod');
 const aodLockRow = getEl<HTMLElement>('aod-lock-row');
 const toggleAodLock = getEl<HTMLButtonElement>('toggle-aod-lock');
@@ -415,6 +416,9 @@ function enterAodMode(manual = false): void {
     return;
   }
   const settings = engine.getSettings();
+  if (!settings.aodEnabled) {
+    return;
+  }
   const isLockTransition = Date.now() <= aodLockTransitionUntil;
   if (isAlarmRinging || (!isLockTransition && document.visibilityState !== 'visible')) {
     return;
@@ -756,8 +760,12 @@ function renderSettingsControls(settings: PomodoroSettings): void {
   toggleNotifications.setAttribute('aria-checked', String(settings.notificationsEnabled));
   toggleHaptics.setAttribute('aria-checked', String(settings.hapticsEnabled));
   toggleAlarmHaptics.setAttribute('aria-checked', String(settings.alarmHapticsEnabled));
+  toggleGestureOnly.setAttribute('aria-checked', String(settings.gestureOnlyMode));
+  root.classList.toggle('is-gesture-only', settings.gestureOnlyMode);
   toggleAod.setAttribute('aria-checked', String(settings.aodEnabled));
   toggleAodLock.setAttribute('aria-checked', String(settings.aodOnLockEnabled));
+  toggleAodLock.disabled = !settings.aodEnabled;
+  toggleAodLock.setAttribute('aria-disabled', String(!settings.aodEnabled));
   aodLockRow.classList.toggle('is-muted', !settings.aodEnabled);
   aodTimeoutRow.classList.toggle('is-muted', !settings.aodEnabled);
   for (const btn of aodTimeoutButtons) {
@@ -765,7 +773,9 @@ function renderSettingsControls(settings: PomodoroSettings): void {
     const active = val === settings.aodTimeoutSeconds;
     btn.classList.toggle('is-active', active);
     btn.setAttribute('aria-pressed', String(active));
+    btn.disabled = !settings.aodEnabled;
   }
+  btnPreviewAod.disabled = !settings.aodEnabled;
   renderSoundState(settings.soundEnabled);
   const repeatBlocked = settings.autoAdvance;
   const repeatActive = !repeatBlocked && settings.repeatAlarm;
@@ -814,7 +824,7 @@ function applySettings(partial: Partial<PomodoroSettings>): void {
   setNativeAlarmVolume(updated.soundVolume);
   syncNativeAodConfig({
     enabled: updated.aodEnabled,
-    lockScreenAod: updated.aodOnLockEnabled,
+    lockScreenAod: updated.aodEnabled && updated.aodOnLockEnabled,
   });
   renderSettingsControls(updated);
   render();
@@ -1751,24 +1761,39 @@ toggleAlarmHaptics.addEventListener('click', () => {
   }
 });
 
+toggleGestureOnly.addEventListener('click', () => {
+  hapticTap(engine.getSettings().hapticsEnabled);
+  applySettings({ gestureOnlyMode: !engine.getSettings().gestureOnlyMode });
+});
+
 toggleAod.addEventListener('click', () => {
   hapticTap(engine.getSettings().hapticsEnabled);
   const nextEnabled = !engine.getSettings().aodEnabled;
   applySettings({ aodEnabled: nextEnabled });
-  if (!nextEnabled && isAodActive) {
-    exitAodMode();
+  if (!nextEnabled) {
+    clearAodIdleTimer();
+    clearAodPreviewTimer();
+    if (isAodActive) {
+      exitAodMode();
+    }
   } else {
     scheduleAodIdleCheck();
   }
 });
 
 toggleAodLock.addEventListener('click', () => {
+  if (!engine.getSettings().aodEnabled) {
+    return;
+  }
   hapticTap(engine.getSettings().hapticsEnabled);
   applySettings({ aodOnLockEnabled: !engine.getSettings().aodOnLockEnabled });
 });
 
 for (const btn of aodTimeoutButtons) {
   btn.addEventListener('click', () => {
+    if (!engine.getSettings().aodEnabled) {
+      return;
+    }
     const raw = Number(btn.dataset.aodTimeout);
     if (raw !== 15 && raw !== 30 && raw !== 60) {
       return;
@@ -1780,6 +1805,9 @@ for (const btn of aodTimeoutButtons) {
 }
 
 btnPreviewAod.addEventListener('click', () => {
+  if (!engine.getSettings().aodEnabled) {
+    return;
+  }
   hapticTap(engine.getSettings().hapticsEnabled);
   closeSettings();
   clearAodPreviewTimer();
@@ -1796,6 +1824,9 @@ const ORB_SWIPE_FLICK_MIN_PX = 34;
 const ORB_SWIPE_FLICK_VELOCITY = 0.45;
 const ORB_TAP_MAX_DURATION_MS = 600;
 const ORB_TAP_MAX_MOVE_PX = 12;
+const ORB_HOLD_VISUAL_DELAY_MS = 280;
+const ORB_HOLD_MID_HAPTIC_MS = 1600;
+const ORB_HOLD_RESET_MS = 3000;
 
 let orbSwipePointerId: number | null = null;
 let orbSwipeStartX = 0;
@@ -1804,9 +1835,30 @@ let orbSwipeStartTime = 0;
 let orbSwipeActive = false;
 let orbSwipeCanceled = false;
 let orbSwipeReadyHapticFired = false;
+let orbHoldVisualTimer: number | null = null;
+let orbHoldMidHapticTimer: number | null = null;
+let orbHoldResetTimer: number | null = null;
+let orbLongPressTriggered = false;
 let timerSwipeAnimTimer: number | null = null;
 
+function clearOrbHoldTimers(): void {
+  if (orbHoldVisualTimer !== null) {
+    window.clearTimeout(orbHoldVisualTimer);
+    orbHoldVisualTimer = null;
+  }
+  if (orbHoldMidHapticTimer !== null) {
+    window.clearTimeout(orbHoldMidHapticTimer);
+    orbHoldMidHapticTimer = null;
+  }
+  if (orbHoldResetTimer !== null) {
+    window.clearTimeout(orbHoldResetTimer);
+    orbHoldResetTimer = null;
+  }
+  orbStage.classList.remove('is-holding');
+}
+
 function resetOrbSwipeVisual(): void {
+  clearOrbHoldTimers();
   orbStage.classList.remove('is-pressing', 'is-swiping', 'is-swipe-ready');
   orbStage.style.removeProperty('--swipe-x');
   orbStage.style.removeProperty('--swipe-progress');
@@ -1821,7 +1873,7 @@ function triggerTimerSwipeIn(direction: 'left' | 'right'): void {
     window.clearTimeout(timerSwipeAnimTimer);
     timerSwipeAnimTimer = null;
   }
-  timerDisplay.classList.remove('is-swipe-in-left', 'is-swipe-in-right');
+  timerDisplay.classList.remove('is-swipe-in-left', 'is-swipe-in-right', 'is-reset-pop');
   void timerDisplay.offsetWidth;
   timerDisplay.classList.add(direction === 'left' ? 'is-swipe-in-left' : 'is-swipe-in-right');
   timerSwipeAnimTimer = window.setTimeout(() => {
@@ -1830,7 +1882,26 @@ function triggerTimerSwipeIn(direction: 'left' | 'right'): void {
   }, 320);
 }
 
+function triggerTimerResetPop(): void {
+  if (timerSwipeAnimTimer !== null) {
+    window.clearTimeout(timerSwipeAnimTimer);
+    timerSwipeAnimTimer = null;
+  }
+  timerDisplay.classList.remove('is-swipe-in-left', 'is-swipe-in-right', 'is-reset-pop');
+  void timerDisplay.offsetWidth;
+  timerDisplay.classList.add('is-reset-pop');
+  timerSwipeAnimTimer = window.setTimeout(() => {
+    timerDisplay.classList.remove('is-reset-pop');
+    timerSwipeAnimTimer = null;
+  }, 320);
+}
+
 function finishOrbSwipe(event: PointerEvent, canceled: boolean): void {
+  if (orbLongPressTriggered) {
+    orbLongPressTriggered = false;
+    resetOrbSwipeVisual();
+    return;
+  }
   if (event.pointerId !== orbSwipePointerId) {
     return;
   }
@@ -1891,6 +1962,8 @@ orbStage.addEventListener('pointerdown', (event: PointerEvent) => {
   if (event.target instanceof Element && event.target.closest('#alarm-ripple-wrap')) {
     return;
   }
+  clearOrbHoldTimers();
+  orbLongPressTriggered = false;
   orbSwipePointerId = event.pointerId;
   orbSwipeStartX = event.clientX;
   orbSwipeStartY = event.clientY;
@@ -1899,6 +1972,34 @@ orbStage.addEventListener('pointerdown', (event: PointerEvent) => {
   orbSwipeCanceled = false;
   orbSwipeReadyHapticFired = false;
   orbStage.classList.add('is-pressing');
+
+  orbHoldVisualTimer = window.setTimeout(() => {
+    orbHoldVisualTimer = null;
+    if (orbSwipePointerId === null || orbSwipeActive || orbSwipeCanceled) {
+      return;
+    }
+    orbStage.classList.add('is-holding');
+    hapticTap(engine.getSettings().hapticsEnabled);
+  }, ORB_HOLD_VISUAL_DELAY_MS);
+
+  orbHoldMidHapticTimer = window.setTimeout(() => {
+    orbHoldMidHapticTimer = null;
+    if (orbSwipePointerId === null || orbSwipeActive || orbSwipeCanceled) {
+      return;
+    }
+    hapticTap(engine.getSettings().hapticsEnabled);
+  }, ORB_HOLD_MID_HAPTIC_MS);
+
+  orbHoldResetTimer = window.setTimeout(() => {
+    orbHoldResetTimer = null;
+    if (orbSwipePointerId === null || orbSwipeActive || orbSwipeCanceled) {
+      return;
+    }
+    orbLongPressTriggered = true;
+    resetOrbSwipeVisual();
+    handleReset();
+    triggerTimerResetPop();
+  }, ORB_HOLD_RESET_MS);
 });
 
 orbStage.addEventListener('pointermove', (event: PointerEvent) => {
@@ -1907,6 +2008,9 @@ orbStage.addEventListener('pointermove', (event: PointerEvent) => {
   }
   const dx = event.clientX - orbSwipeStartX;
   const dy = event.clientY - orbSwipeStartY;
+  if (Math.abs(dx) >= ORB_TAP_MAX_MOVE_PX || Math.abs(dy) >= ORB_TAP_MAX_MOVE_PX) {
+    clearOrbHoldTimers();
+  }
   if (!orbSwipeActive) {
     if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) {
       orbSwipeCanceled = true;
@@ -1943,6 +2047,9 @@ orbStage.addEventListener('pointermove', (event: PointerEvent) => {
 
 orbStage.addEventListener('pointerup', (event: PointerEvent) => finishOrbSwipe(event, false));
 orbStage.addEventListener('pointercancel', (event: PointerEvent) => finishOrbSwipe(event, true));
+orbStage.addEventListener('contextmenu', (event: Event) => {
+  event.preventDefault();
+});
 
 function handleAodTapExit(event: Event): void {
   if (!isAodActive) {
@@ -2005,6 +2112,7 @@ async function buildCurrentDiagnosticReport(): Promise<string> {
       aodEnabled: settings.aodEnabled,
       aodTimeoutSeconds: settings.aodTimeoutSeconds,
       aodOnLockEnabled: settings.aodOnLockEnabled,
+      gestureOnlyMode: settings.gestureOnlyMode,
     },
   });
 }
@@ -2237,7 +2345,7 @@ async function bootstrap(): Promise<void> {
   setSoundProfile(initialSettings.soundProfile);
   syncNativeAodConfig({
     enabled: initialSettings.aodEnabled,
-    lockScreenAod: initialSettings.aodOnLockEnabled,
+    lockScreenAod: initialSettings.aodEnabled && initialSettings.aodOnLockEnabled,
   });
   renderSettingsControls(initialSettings);
   render();
