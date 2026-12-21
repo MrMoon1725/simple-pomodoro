@@ -6,7 +6,7 @@ const BREATH_AMPLITUDE = 2.2;
 const LOBE_COUNT = 12;
 const WAVE_SPEED = 1.9; // rad/s
 const BREATH_SPEED = 1.25; // rad/s
-const SAMPLE_STEPS = 96;
+const SAMPLE_STEPS = 144;
 
 export class FluidOrbController {
   private readonly stage: HTMLElement;

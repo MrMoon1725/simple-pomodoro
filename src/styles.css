@@ -240,9 +240,9 @@ html.is-timer-running .tide-wave-stack {
 .tide-wave {
   position: absolute;
   bottom: 0;
-  left: -15%;
-  width: 130%;
-  height: 100%;
+  left: -55%;
+  width: 210%;
+  height: 114%;
   will-change: transform;
 }
 

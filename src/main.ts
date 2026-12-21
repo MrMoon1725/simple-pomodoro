@@ -79,7 +79,7 @@ import {
   type TimerNotificationPayload,
 } from './platform';
 
-const APP_VERSION = '3.0.2';
+const APP_VERSION = '3.0.3';
 initLogger(APP_VERSION, getPlatformName());
 
 function getEl<T extends HTMLElement | SVGElement>(id: string): T {
@@ -200,8 +200,80 @@ const btnCopyLogs = getEl<HTMLButtonElement>('btn-copy-logs');
 const diagnosticsStatus = getEl<HTMLElement>('diagnostics-status');
 
 const ambientTide = getEl<HTMLElement>('ambient-tide');
+const tideWaveBack = getEl<HTMLCanvasElement>('tide-wave-back');
+const tideWaveFront = getEl<HTMLCanvasElement>('tide-wave-front');
 const engine = new PomodoroEngine(loadSettings(isMobileTouchEnvironment()));
 const fluidOrb = new FluidOrbController(orbStage, orbTrack, orbActive);
+
+const TIDE_WAVE_PALETTES: Record<
+  PhaseType,
+  { back: [string, string, string]; front: [string, string, string] }
+> = {
+  focus: {
+    back: ['rgba(124, 232, 181, 0.39)', 'rgba(54, 178, 134, 0.26)', 'rgba(18, 92, 68, 0.66)'],
+    front: ['rgba(124, 232, 181, 0.48)', 'rgba(54, 178, 134, 0.24)', 'rgba(18, 92, 68, 0.69)'],
+  },
+  shortBreak: {
+    back: ['rgba(255, 136, 114, 0.36)', 'rgba(235, 96, 74, 0.24)', 'rgba(132, 42, 30, 0.64)'],
+    front: ['rgba(255, 136, 114, 0.44)', 'rgba(235, 96, 74, 0.22)', 'rgba(132, 42, 30, 0.67)'],
+  },
+  longBreak: {
+    back: ['rgba(200, 182, 255, 0.37)', 'rgba(154, 130, 238, 0.25)', 'rgba(78, 56, 152, 0.64)'],
+    front: ['rgba(200, 182, 255, 0.46)', 'rgba(154, 130, 238, 0.23)', 'rgba(78, 56, 152, 0.67)'],
+  },
+};
+
+function drawTideWaveLayer(
+  canvas: HTMLCanvasElement,
+  colors: [string, string, string],
+  midStop: number,
+  blurPx: number,
+  isBack: boolean,
+): void {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    return;
+  }
+  ctx.save();
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.translate(0, 20);
+  ctx.scale(1 / 3, 1 / 3);
+  ctx.filter = `blur(${blurPx}px)`;
+
+  const grad = ctx.createLinearGradient(0, 0, 0, 420);
+  grad.addColorStop(0, colors[0]);
+  grad.addColorStop(midStop, colors[1]);
+  grad.addColorStop(1, colors[2]);
+  ctx.fillStyle = grad;
+
+  ctx.beginPath();
+  if (isBack) {
+    ctx.moveTo(-80, 150);
+    ctx.lineTo(0, 150);
+    ctx.bezierCurveTo(180, 82, 360, 210, 540, 148);
+    ctx.bezierCurveTo(720, 86, 900, 214, 1080, 148);
+    ctx.bezierCurveTo(1260, 82, 1350, 180, 1440, 150);
+    ctx.lineTo(1520, 150);
+  } else {
+    ctx.moveTo(-80, 185);
+    ctx.lineTo(0, 185);
+    ctx.bezierCurveTo(200, 248, 400, 118, 600, 182);
+    ctx.bezierCurveTo(800, 246, 1000, 122, 1200, 184);
+    ctx.bezierCurveTo(1320, 220, 1390, 170, 1440, 185);
+    ctx.lineTo(1520, 185);
+  }
+  ctx.lineTo(1520, 480);
+  ctx.lineTo(-80, 480);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawTideWaveCanvases(phase: PhaseType): void {
+  const palette = TIDE_WAVE_PALETTES[phase];
+  drawTideWaveLayer(tideWaveBack, palette.back, 0.38, 6, true);
+  drawTideWaveLayer(tideWaveFront, palette.front, 0.44, 4, false);
+}
 
 const ALARM_REPEAT_INTERVAL_MS = 4000;
 const AOD_SHIFT_INTERVAL_MS = 45_000;
@@ -738,6 +810,7 @@ function render(): void {
   if (phaseChanged) {
     lastRenderedDataPhase = snap.step.type;
     root.setAttribute('data-phase', snap.step.type);
+    drawTideWaveCanvases(snap.step.type);
   }
   if (snap.isRunning !== lastRenderedRunning) {
     lastRenderedRunning = snap.isRunning;
