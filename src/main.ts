@@ -21,6 +21,7 @@ import { FluidOrbController } from './fluidOrb';
 import {
   clearHistory,
   computeHistoryStats,
+  flushPendingHistory,
   formatClockPair,
   formatDurationCompact,
   formatHistoryTimestamp,
@@ -78,7 +79,7 @@ import {
   type TimerNotificationPayload,
 } from './platform';
 
-const APP_VERSION = '3.0.1';
+const APP_VERSION = '3.0.2';
 initLogger(APP_VERSION, getPlatformName());
 
 function getEl<T extends HTMLElement | SVGElement>(id: string): T {
@@ -208,19 +209,35 @@ const AOD_HINT_HIDE_MS = 5_000;
 const AOD_PAUSE_KEEP_ON_MS = 900_000; // 15 min safety auto-release while paused
 
 let tideMotionTimer: number | null = null;
+let tideMotionRafId: number | null = null;
+let lastRenderedTideBucket = -1;
+
+function updateTideProgress(progress: number, force = false): void {
+  const bucket = Math.round(Math.max(0, Math.min(1, progress)) * 200);
+  if (force || bucket !== lastRenderedTideBucket) {
+    lastRenderedTideBucket = bucket;
+    ambientTide.style.setProperty('--tide-progress', (bucket / 200).toFixed(3));
+  }
+}
 
 function triggerTideMotion(kind: 'is-tide-surge' | 'is-tide-recede'): void {
   if (tideMotionTimer !== null) {
     window.clearTimeout(tideMotionTimer);
     tideMotionTimer = null;
   }
+  if (tideMotionRafId !== null) {
+    window.cancelAnimationFrame(tideMotionRafId);
+    tideMotionRafId = null;
+  }
   ambientTide.classList.remove('is-tide-surge', 'is-tide-recede');
-  void ambientTide.offsetWidth;
-  ambientTide.classList.add(kind);
-  tideMotionTimer = window.setTimeout(() => {
-    ambientTide.classList.remove('is-tide-surge', 'is-tide-recede');
-    tideMotionTimer = null;
-  }, 660);
+  tideMotionRafId = window.requestAnimationFrame(() => {
+    tideMotionRafId = null;
+    ambientTide.classList.add(kind);
+    tideMotionTimer = window.setTimeout(() => {
+      ambientTide.classList.remove('is-tide-surge', 'is-tide-recede');
+      tideMotionTimer = null;
+    }, 660);
+  });
 }
 
 let isAlarmRinging = false;
@@ -561,10 +578,21 @@ function exitAodMode(fromNative = false): void {
   exitAodMode(true);
 };
 
+let buttonWaveRafId: number | null = null;
+
 function restartButtonWave(mode: 'pulse-start' | 'pulse-pause'): void {
+  if (engine.getSettings().gestureOnlyMode) {
+    return;
+  }
+  if (buttonWaveRafId !== null) {
+    window.cancelAnimationFrame(buttonWaveRafId);
+    buttonWaveRafId = null;
+  }
   toggleRippleWrap.classList.remove('pulse-start', 'pulse-pause');
-  void toggleRippleWrap.getBoundingClientRect();
-  toggleRippleWrap.classList.add(mode);
+  buttonWaveRafId = window.requestAnimationFrame(() => {
+    buttonWaveRafId = null;
+    toggleRippleWrap.classList.add(mode);
+  });
 }
 
 function buildTimerNotificationPayload(
@@ -655,9 +683,19 @@ function setHidden(el: Element, isHidden: boolean): void {
   el.toggleAttribute('hidden', isHidden);
 }
 
+let cachedSegmentButtons: HTMLButtonElement[] = [];
+let lastRenderedDataPhase: PhaseType | null = null;
+let lastRenderedRunning: boolean | null = null;
+let lastRenderedFormatted = '';
+let lastRenderedStepIndex = -1;
+let lastRenderedPhaseLabel = '';
+let lastRenderedSegmentKey = '';
+let lastRenderedCycleAtStart: boolean | null = null;
+
 function renderSegmentMarkers(count: number): HTMLButtonElement[] {
   if (renderedSessionCount !== count) {
     segmentMarkersEl.textContent = '';
+    cachedSegmentButtons = [];
     for (let block = 1; block <= count; block += 1) {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -684,18 +722,28 @@ function renderSegmentMarkers(count: number): HTMLButtonElement[] {
       });
 
       segmentMarkersEl.appendChild(btn);
+      cachedSegmentButtons.push(btn);
     }
     renderedSessionCount = count;
+    lastRenderedSegmentKey = '';
   }
-  return Array.from(segmentMarkersEl.querySelectorAll<HTMLButtonElement>('.segment-btn'));
+  return cachedSegmentButtons;
 }
 
 function render(): void {
   const snap = engine.getSnapshot();
   const formatted = formatTime(snap.remainingMs);
 
-  root.setAttribute('data-phase', snap.step.type);
-  root.classList.toggle('is-timer-running', snap.isRunning);
+  const phaseChanged = snap.step.type !== lastRenderedDataPhase;
+  if (phaseChanged) {
+    lastRenderedDataPhase = snap.step.type;
+    root.setAttribute('data-phase', snap.step.type);
+  }
+  if (snap.isRunning !== lastRenderedRunning) {
+    lastRenderedRunning = snap.isRunning;
+    root.classList.toggle('is-timer-running', snap.isRunning);
+  }
+  lastRenderedStepIndex = snap.stepIndex;
 
   if (isAodActive) {
     fluidOrb.setState(snap.progress, snap.isRunning);
@@ -715,36 +763,52 @@ function render(): void {
     return;
   }
 
-  ambientTide.style.setProperty('--tide-progress', snap.progress.toFixed(4));
-  phasePill.textContent = snap.step.label;
-  timerDisplay.textContent = formatted;
+  updateTideProgress(snap.progress, phaseChanged);
+
+  if (snap.step.label !== lastRenderedPhaseLabel) {
+    lastRenderedPhaseLabel = snap.step.label;
+    phasePill.textContent = snap.step.label;
+  }
+  if (formatted !== lastRenderedFormatted) {
+    lastRenderedFormatted = formatted;
+    timerDisplay.textContent = formatted;
+  }
 
   if (snap.step.type !== lastAppliedPhase) {
     lastAppliedPhase = snap.step.type;
     applyPhaseTheme(snap.step.type);
   }
 
-  btnToggleLabel.textContent = snap.isRunning ? 'Pausar' : 'Iniciar';
-  setHidden(iconPlay, snap.isRunning);
-  setHidden(iconPause, !snap.isRunning);
-  btnToggle.setAttribute('aria-pressed', String(snap.isRunning));
-  toggleRippleWrap.classList.toggle('is-running', snap.isRunning);
+  if (btnToggle.getAttribute('aria-pressed') !== String(snap.isRunning)) {
+    btnToggleLabel.textContent = snap.isRunning ? 'Pausar' : 'Iniciar';
+    setHidden(iconPlay, snap.isRunning);
+    setHidden(iconPause, !snap.isRunning);
+    btnToggle.setAttribute('aria-pressed', String(snap.isRunning));
+    toggleRippleWrap.classList.toggle('is-running', snap.isRunning);
+  }
 
   const segmentButtons = renderSegmentMarkers(snap.segmentStates.length);
-  for (const btn of segmentButtons) {
-    const blockNum = Number(btn.dataset.block);
-    const state = snap.segmentStates[blockNum - 1] ?? 'pending';
-    btn.dataset.state = state;
-    if (state === 'active') {
-      btn.setAttribute('aria-current', 'step');
-    } else {
-      btn.removeAttribute('aria-current');
+  const segmentKey = snap.segmentStates.join(',');
+  if (segmentKey !== lastRenderedSegmentKey) {
+    lastRenderedSegmentKey = segmentKey;
+    for (const btn of segmentButtons) {
+      const blockNum = Number(btn.dataset.block);
+      const state = snap.segmentStates[blockNum - 1] ?? 'pending';
+      btn.dataset.state = state;
+      if (state === 'active') {
+        btn.setAttribute('aria-current', 'step');
+      } else {
+        btn.removeAttribute('aria-current');
+      }
     }
   }
 
   const isCycleAtStart =
     snap.stepIndex === 0 && !snap.isRunning && snap.remainingMs >= snap.totalMs - 250;
-  btnResetCycle.classList.toggle('is-idle', isCycleAtStart);
+  if (isCycleAtStart !== lastRenderedCycleAtStart) {
+    lastRenderedCycleAtStart = isCycleAtStart;
+    btnResetCycle.classList.toggle('is-idle', isCycleAtStart);
+  }
 
   fluidOrb.setState(snap.progress, snap.isRunning);
   updateBackgroundInterval(snap.isRunning);
@@ -1212,6 +1276,22 @@ function syncFrame(): void {
       notificationsEnabled: settings.notificationsEnabled,
       completionKey,
     });
+    render();
+    return;
+  }
+
+  const snap = engine.getSnapshot();
+  const formatted = formatTime(snap.remainingMs);
+  if (
+    !isAodActive &&
+    !historyDialog.open &&
+    formatted === lastRenderedFormatted &&
+    snap.stepIndex === lastRenderedStepIndex &&
+    snap.isRunning === lastRenderedRunning
+  ) {
+    fluidOrb.setState(snap.progress, snap.isRunning);
+    updateTideProgress(snap.progress);
+    return;
   }
   render();
 }
@@ -1927,8 +2007,17 @@ function clearOrbHoldTimers(): void {
   orbStage.classList.remove('is-holding', 'is-sink-noop');
 }
 
+let orbSwipeMoveRafId: number | null = null;
+let pendingSwipeX = 0;
+let pendingSwipeProgress = 0;
+let timerAnimRafId: number | null = null;
+
 function resetOrbSwipeVisual(): void {
   clearOrbHoldTimers();
+  if (orbSwipeMoveRafId !== null) {
+    window.cancelAnimationFrame(orbSwipeMoveRafId);
+    orbSwipeMoveRafId = null;
+  }
   orbStage.classList.remove(
     'is-pressing',
     'is-sink-noop',
@@ -1942,46 +2031,39 @@ function resetOrbSwipeVisual(): void {
   orbSwipeReadyHapticFired = false;
 }
 
-function triggerTimerSwipeIn(direction: 'left' | 'right'): void {
+function restartTimerDisplayAnim(
+  className: 'is-swipe-in-left' | 'is-swipe-in-right' | 'is-reset-pop' | 'is-reset-sink',
+  durationMs: number,
+): void {
   if (timerSwipeAnimTimer !== null) {
     window.clearTimeout(timerSwipeAnimTimer);
     timerSwipeAnimTimer = null;
   }
+  if (timerAnimRafId !== null) {
+    window.cancelAnimationFrame(timerAnimRafId);
+    timerAnimRafId = null;
+  }
   timerDisplay.classList.remove('is-swipe-in-left', 'is-swipe-in-right', 'is-reset-pop', 'is-reset-sink');
-  void timerDisplay.offsetWidth;
-  timerDisplay.classList.add(direction === 'left' ? 'is-swipe-in-left' : 'is-swipe-in-right');
-  timerSwipeAnimTimer = window.setTimeout(() => {
-    timerDisplay.classList.remove('is-swipe-in-left', 'is-swipe-in-right');
-    timerSwipeAnimTimer = null;
-  }, 320);
+  timerAnimRafId = window.requestAnimationFrame(() => {
+    timerAnimRafId = null;
+    timerDisplay.classList.add(className);
+    timerSwipeAnimTimer = window.setTimeout(() => {
+      timerDisplay.classList.remove(className);
+      timerSwipeAnimTimer = null;
+    }, durationMs);
+  });
+}
+
+function triggerTimerSwipeIn(direction: 'left' | 'right'): void {
+  restartTimerDisplayAnim(direction === 'left' ? 'is-swipe-in-left' : 'is-swipe-in-right', 320);
 }
 
 function triggerTimerResetPop(): void {
-  if (timerSwipeAnimTimer !== null) {
-    window.clearTimeout(timerSwipeAnimTimer);
-    timerSwipeAnimTimer = null;
-  }
-  timerDisplay.classList.remove('is-swipe-in-left', 'is-swipe-in-right', 'is-reset-pop', 'is-reset-sink');
-  void timerDisplay.offsetWidth;
-  timerDisplay.classList.add('is-reset-pop');
-  timerSwipeAnimTimer = window.setTimeout(() => {
-    timerDisplay.classList.remove('is-reset-pop');
-    timerSwipeAnimTimer = null;
-  }, 320);
+  restartTimerDisplayAnim('is-reset-pop', 320);
 }
 
 function triggerTimerResetSink(): void {
-  if (timerSwipeAnimTimer !== null) {
-    window.clearTimeout(timerSwipeAnimTimer);
-    timerSwipeAnimTimer = null;
-  }
-  timerDisplay.classList.remove('is-swipe-in-left', 'is-swipe-in-right', 'is-reset-pop', 'is-reset-sink');
-  void timerDisplay.offsetWidth;
-  timerDisplay.classList.add('is-reset-sink');
-  timerSwipeAnimTimer = window.setTimeout(() => {
-    timerDisplay.classList.remove('is-reset-sink');
-    timerSwipeAnimTimer = null;
-  }, 300);
+  restartTimerDisplayAnim('is-reset-sink', 300);
 }
 
 function finishOrbSwipe(event: PointerEvent, canceled: boolean): void {
@@ -2154,17 +2236,28 @@ orbStage.addEventListener('pointermove', (event: PointerEvent) => {
   const isPrev = dx > 0;
   const absDx = Math.abs(dx);
   if (isPrev && engine.getSnapshot().stepIndex <= 0) {
-    const damped = Math.min(20, absDx * 0.22);
-    orbStage.style.setProperty('--swipe-x', `${damped.toFixed(1)}px`);
-    orbStage.style.setProperty('--swipe-progress', '0');
+    pendingSwipeX = Math.min(20, absDx * 0.22);
+    pendingSwipeProgress = 0;
+    if (orbSwipeMoveRafId === null) {
+      orbSwipeMoveRafId = window.requestAnimationFrame(() => {
+        orbSwipeMoveRafId = null;
+        orbStage.style.setProperty('--swipe-x', `${pendingSwipeX.toFixed(1)}px`);
+        orbStage.style.setProperty('--swipe-progress', pendingSwipeProgress.toFixed(3));
+      });
+    }
     orbSwipeReadyHapticFired = false;
     return;
   }
   const sign = isPrev ? 1 : -1;
-  const damped = sign * Math.min(ORB_SWIPE_MAX_DRAG_PX, absDx * 0.65);
-  const progress = Math.min(1, absDx / ORB_SWIPE_COMMIT_PX);
-  orbStage.style.setProperty('--swipe-x', `${damped.toFixed(1)}px`);
-  orbStage.style.setProperty('--swipe-progress', progress.toFixed(3));
+  pendingSwipeX = sign * Math.min(ORB_SWIPE_MAX_DRAG_PX, absDx * 0.65);
+  pendingSwipeProgress = Math.min(1, absDx / ORB_SWIPE_COMMIT_PX);
+  if (orbSwipeMoveRafId === null) {
+    orbSwipeMoveRafId = window.requestAnimationFrame(() => {
+      orbSwipeMoveRafId = null;
+      orbStage.style.setProperty('--swipe-x', `${pendingSwipeX.toFixed(1)}px`);
+      orbStage.style.setProperty('--swipe-progress', pendingSwipeProgress.toFixed(3));
+    });
+  }
   const ready = absDx >= ORB_SWIPE_COMMIT_PX;
   if (ready && !orbSwipeReadyHapticFired) {
     orbSwipeReadyHapticFired = true;
@@ -2348,11 +2441,16 @@ document.addEventListener('visibilitychange', () => {
     syncFrame();
     scheduleAodIdleCheck();
   } else {
+    flushPendingHistory();
     clearAodIdleTimer();
     if (isAodActive && !isCapacitorNative() && Date.now() > aodLockTransitionUntil) {
       exitAodMode();
     }
   }
+});
+
+window.addEventListener('pagehide', () => {
+  flushPendingHistory();
 });
 
 // Atajos de teclado (Espacio, N, R, ,, H)

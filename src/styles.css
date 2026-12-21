@@ -145,6 +145,7 @@ button {
   z-index: 0;
   pointer-events: none;
   overflow: hidden;
+  contain: strict;
   opacity: 0.48;
   transition: opacity 640ms ease;
 }
@@ -239,10 +240,9 @@ html.is-timer-running .tide-wave-stack {
 .tide-wave {
   position: absolute;
   bottom: 0;
-  left: -55%;
-  width: 210%;
+  left: -15%;
+  width: 130%;
   height: 100%;
-  filter: blur(18px);
   will-change: transform;
 }
 
@@ -257,7 +257,6 @@ html.is-timer-running .tide-wave-back {
 
 .tide-wave-front {
   opacity: 0.78;
-  filter: blur(12px);
   animation: tideDriftFront 14s ease-in-out infinite alternate;
 }
 
@@ -420,20 +419,21 @@ html.is-electron .icon-btn {
 /* Orbe Fluido (aro lobulado SVG + ondas concéntricas de agua) */
 .orb-stage {
   position: relative;
-  width: clamp(200px, min(72vw, 44dvh), 356px);
-  height: clamp(200px, min(72vw, 44dvh), 356px);
+  width: clamp(236px, min(80vw, 50dvh), 412px);
+  height: clamp(236px, min(80vw, 50dvh), 412px);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  contain: layout style;
   touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
   cursor: pointer;
-  transition:
-    width 460ms cubic-bezier(0.34, 1.32, 0.64, 1),
-    height 460ms cubic-bezier(0.34, 1.32, 0.64, 1);
+  transform: scale(0.875);
+  transition: transform 420ms cubic-bezier(0.34, 1.32, 0.64, 1);
+  will-change: transform;
 }
 
 .orb-stage.is-swiping {
@@ -512,12 +512,10 @@ html.is-electron .icon-btn {
   0% {
     transform: scale(0.98);
     opacity: 0.42;
-    stroke-width: 2.2;
   }
   100% {
     transform: scale(1.30);
     opacity: 0;
-    stroke-width: 0.8;
   }
 }
 
@@ -568,7 +566,7 @@ html.is-electron .icon-btn {
   display: block;
   margin: 0;
   color: var(--text-primary);
-  font-size: clamp(2.4rem, min(11vw, 7.2dvh), 4.25rem);
+  font-size: clamp(2.95rem, min(13.2vw, 8.8dvh), 5.15rem);
   font-weight: 800;
   line-height: 1;
   letter-spacing: -0.04em;
@@ -577,7 +575,6 @@ html.is-electron .icon-btn {
   text-align: center;
   user-select: none;
   transition:
-    font-size 460ms cubic-bezier(0.34, 1.32, 0.64, 1),
     transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1),
     opacity 200ms ease;
   will-change: transform, opacity;
@@ -679,12 +676,7 @@ html.is-electron .icon-btn {
 }
 
 html.is-timer-running .orb-stage {
-  width: clamp(236px, min(80vw, 50dvh), 412px);
-  height: clamp(236px, min(80vw, 50dvh), 412px);
-}
-
-html.is-timer-running .timer-display {
-  font-size: clamp(2.95rem, min(13.2vw, 8.8dvh), 5.15rem);
+  transform: scale(1);
 }
 
 html.is-gesture-only .controls {
@@ -692,20 +684,11 @@ html.is-gesture-only .controls {
 }
 
 html.is-gesture-only .orb-stage {
-  width: clamp(236px, min(80vw, 50dvh), 400px);
-  height: clamp(236px, min(80vw, 50dvh), 400px);
-}
-
-html.is-gesture-only .timer-display {
-  font-size: clamp(2.85rem, min(12.5vw, 8.2dvh), 4.75rem);
-}
-
-html.is-gesture-only.is-timer-running .orb-stage {
   width: clamp(270px, min(88vw, 56dvh), 456px);
   height: clamp(270px, min(88vw, 56dvh), 456px);
 }
 
-html.is-gesture-only.is-timer-running .timer-display {
+html.is-gesture-only .timer-display {
   font-size: clamp(3.3rem, min(15.2vw, 9.8dvh), 5.65rem);
 }
 
@@ -2373,38 +2356,20 @@ html.is-native .settings-dialog {
   }
 
   .orb-stage {
-    width: min(80vw, 42dvh, 320px);
-    height: min(80vw, 42dvh, 320px);
-  }
-
-  .timer-display {
-    font-size: clamp(2.5rem, min(13vw, 7.6dvh), 4.1rem);
-  }
-
-  html.is-timer-running .orb-stage {
     width: min(88vw, 47dvh, 368px);
     height: min(88vw, 47dvh, 368px);
   }
 
-  html.is-timer-running .timer-display {
+  .timer-display {
     font-size: clamp(3rem, min(15.2vw, 9dvh), 4.75rem);
   }
 
   html.is-gesture-only .orb-stage {
-    width: min(86vw, 48dvh, 360px);
-    height: min(86vw, 48dvh, 360px);
-  }
-
-  html.is-gesture-only .timer-display {
-    font-size: clamp(2.85rem, min(14.6vw, 8.6dvh), 4.55rem);
-  }
-
-  html.is-gesture-only.is-timer-running .orb-stage {
     width: min(92vw, 54dvh, 404px);
     height: min(92vw, 54dvh, 404px);
   }
 
-  html.is-gesture-only.is-timer-running .timer-display {
+  html.is-gesture-only .timer-display {
     font-size: clamp(3.35rem, min(17vw, 10.2dvh), 5.3rem);
   }
 

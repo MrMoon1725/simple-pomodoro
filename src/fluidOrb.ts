@@ -6,7 +6,7 @@ const BREATH_AMPLITUDE = 2.2;
 const LOBE_COUNT = 12;
 const WAVE_SPEED = 1.9; // rad/s
 const BREATH_SPEED = 1.25; // rad/s
-const SAMPLE_STEPS = 200;
+const SAMPLE_STEPS = 96;
 
 export class FluidOrbController {
   private readonly stage: HTMLElement;
@@ -22,8 +22,11 @@ export class FluidOrbController {
   private currentAmplitude = 0;
   private impulseBoost = 0;
   private rafId: number | null = null;
+  private pulseRafId: number | null = null;
   private lastFrameTime: number | null = null;
   private suspended = false;
+  private lastAriaPct: number | null = null;
+  private lastRunningClass: boolean | null = null;
   private onFrameCallback: (() => void) | null = null;
 
   constructor(
@@ -63,8 +66,14 @@ export class FluidOrbController {
     this.isRunning = isRunning;
 
     const pct = Math.round(this.progress * 100);
-    this.stage.setAttribute('aria-valuenow', String(pct));
-    this.stage.classList.toggle('is-running', isRunning);
+    if (this.lastAriaPct !== pct) {
+      this.lastAriaPct = pct;
+      this.stage.setAttribute('aria-valuenow', String(pct));
+    }
+    if (this.lastRunningClass !== isRunning) {
+      this.lastRunningClass = isRunning;
+      this.stage.classList.toggle('is-running', isRunning);
+    }
 
     if (this.suspended) {
       return;
@@ -106,13 +115,23 @@ export class FluidOrbController {
 
   public destroy(): void {
     this.stopLoop();
+    if (this.pulseRafId !== null) {
+      cancelAnimationFrame(this.pulseRafId);
+      this.pulseRafId = null;
+    }
     this.reducedMotionQuery.removeEventListener('change', this.handleMotionChange);
   }
 
   private restartPulseClass(className: 'pulse-start' | 'pulse-pause'): void {
+    if (this.pulseRafId !== null) {
+      cancelAnimationFrame(this.pulseRafId);
+      this.pulseRafId = null;
+    }
     this.stage.classList.remove('pulse-start', 'pulse-pause');
-    void this.stage.getBoundingClientRect();
-    this.stage.classList.add(className);
+    this.pulseRafId = requestAnimationFrame(() => {
+      this.pulseRafId = null;
+      this.stage.classList.add(className);
+    });
   }
 
   private shouldKeepAnimating(): boolean {
@@ -170,7 +189,7 @@ export class FluidOrbController {
       const t = i / steps;
       const theta = startAngle + sweepAngle * t;
       const [x, y] = this.pointAt(theta, amplitude, breathOffset);
-      commands.push(`${i === 0 ? 'M' : 'L'} ${x.toFixed(2)} ${y.toFixed(2)}`);
+      commands.push(`${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`);
     }
 
     if (closed) {
@@ -190,10 +209,8 @@ export class FluidOrbController {
           : 0;
 
     // Track completo (aro lobulado de fondo)
-    this.trackPath.setAttribute(
-      'd',
-      this.buildPath(-Math.PI / 2, Math.PI * 2, true, rawAmplitude, breathOffset),
-    );
+    const trackD = this.buildPath(-Math.PI / 2, Math.PI * 2, true, rawAmplitude, breathOffset);
+    this.trackPath.setAttribute('d', trackD);
 
     // Arco activo: progreso de retención (si está activo) o tiempo restante en sentido horario
     const activeRatio =
@@ -208,10 +225,7 @@ export class FluidOrbController {
 
     this.activePath.style.opacity = '1';
     if (activeRatio >= 0.999) {
-      this.activePath.setAttribute(
-        'd',
-        this.buildPath(-Math.PI / 2, Math.PI * 2, true, rawAmplitude, breathOffset),
-      );
+      this.activePath.setAttribute('d', trackD);
       return;
     }
 

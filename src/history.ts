@@ -114,15 +114,48 @@ export function loadHistory(): HistoryEntry[] {
   }
 }
 
+let cachedEntries: HistoryEntry[] | null = null;
+let saveHistoryTimer: ReturnType<typeof globalThis.setTimeout> | null = null;
+let pendingSaveEntries: HistoryEntry[] | null = null;
+const SAVE_HISTORY_DEBOUNCE_MS = 350;
+
 export function saveHistory(entries: HistoryEntry[]): void {
+  cachedEntries = entries.slice(0, MAX_ENTRIES);
   try {
     globalThis.localStorage?.setItem(
       HISTORY_STORAGE_KEY,
-      JSON.stringify(entries.slice(0, MAX_ENTRIES)),
+      JSON.stringify(cachedEntries),
     );
   } catch {
     // Ignorar errores de cuota o almacenamiento privado no disponible
   }
+}
+
+export function flushPendingHistory(): void {
+  if (saveHistoryTimer !== null) {
+    globalThis.clearTimeout(saveHistoryTimer);
+    saveHistoryTimer = null;
+  }
+  if (pendingSaveEntries !== null) {
+    const toWrite = pendingSaveEntries;
+    pendingSaveEntries = null;
+    saveHistory(toWrite);
+  }
+}
+
+function scheduleSaveHistory(entries: HistoryEntry[]): void {
+  pendingSaveEntries = entries;
+  if (saveHistoryTimer !== null) {
+    globalThis.clearTimeout(saveHistoryTimer);
+  }
+  saveHistoryTimer = globalThis.setTimeout(() => {
+    saveHistoryTimer = null;
+    if (pendingSaveEntries !== null) {
+      const toWrite = pendingSaveEntries;
+      pendingSaveEntries = null;
+      saveHistory(toWrite);
+    }
+  }, SAVE_HISTORY_DEBOUNCE_MS);
 }
 
 export function recordHistoryEntry(entry: Omit<HistoryEntry, 'id'>): HistoryEntry[] {
@@ -132,12 +165,20 @@ export function recordHistoryEntry(entry: Omit<HistoryEntry, 'id'>): HistoryEntr
     plannedSeconds: Math.max(0, Math.round(entry.plannedSeconds)),
     elapsedSeconds: Math.max(0, Math.round(entry.elapsedSeconds)),
   };
-  const updated = [fullEntry, ...loadHistory()].slice(0, MAX_ENTRIES);
-  saveHistory(updated);
+  const base = cachedEntries ?? loadHistory();
+  const updated = [fullEntry, ...base].slice(0, MAX_ENTRIES);
+  cachedEntries = updated;
+  scheduleSaveHistory(updated);
   return updated;
 }
 
 export function clearHistory(): HistoryEntry[] {
+  if (saveHistoryTimer !== null) {
+    globalThis.clearTimeout(saveHistoryTimer);
+    saveHistoryTimer = null;
+  }
+  pendingSaveEntries = null;
+  cachedEntries = [];
   try {
     globalThis.localStorage?.removeItem(HISTORY_STORAGE_KEY);
   } catch {
