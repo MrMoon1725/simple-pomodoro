@@ -1072,21 +1072,18 @@ html.is-gesture-only .orb-stage {
 }
 
 .cycle-reset-btn {
-  height: 40px;
-  padding: 0 16px;
+  min-width: 88px;
+  height: 42px;
+  padding: 0 28px;
   margin-top: 6px;
   margin-inline: auto;
-  border-radius: 14px;
+  border-radius: var(--radius-pill);
   border: 1.5px solid var(--border-control);
   background-color: var(--phase-halo);
   color: var(--phase-color);
-  font-size: 0.84rem;
-  font-weight: 700;
-  letter-spacing: 0.01em;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
   cursor: pointer;
   flex-shrink: 0;
   transition:
@@ -1098,13 +1095,9 @@ html.is-gesture-only .orb-stage {
 }
 
 .cycle-reset-icon {
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
   flex-shrink: 0;
-}
-
-.cycle-reset-label {
-  line-height: 1;
 }
 
 .cycle-reset-btn:hover {
@@ -2382,9 +2375,9 @@ html.is-native .settings-dialog {
   }
 
   .cycle-reset-btn {
+    min-width: 72px;
     height: 34px;
-    padding: 0 12px;
-    font-size: 0.78rem;
+    padding: 0 22px;
   }
 }
 
