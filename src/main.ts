@@ -77,7 +77,7 @@ import {
   type TimerNotificationPayload,
 } from './platform';
 
-const APP_VERSION = '2.9.3';
+const APP_VERSION = '2.9.4';
 initLogger(APP_VERSION, getPlatformName());
 
 function getEl<T extends HTMLElement | SVGElement>(id: string): T {
@@ -1279,11 +1279,19 @@ function handleNextPhase(): void {
   }
 }
 
+function isPhaseAtFull(snap = engine.getSnapshot()): boolean {
+  return !snap.isRunning && snap.remainingMs >= snap.totalMs - 250;
+}
+
 function handleReset(): void {
+  const beforeSnap = engine.getSnapshot();
+  if (!isAlarmRinging && isPhaseAtFull(beforeSnap)) {
+    triggerTimerResetSink();
+    return;
+  }
   stopRepeatingAlarm();
   unlockAudio();
   const settings = engine.getSettings();
-  const beforeSnap = engine.getSnapshot();
   const elapsedSec = Math.round((beforeSnap.totalMs - beforeSnap.remainingMs) / 1000);
   if (elapsedSec >= 1) {
     historyEntries = recordHistoryEntry({
@@ -1860,12 +1868,12 @@ function clearOrbHoldTimers(): void {
     orbHoldRafId = null;
   }
   fluidOrb.setHoldProgress(null);
-  orbStage.classList.remove('is-holding');
+  orbStage.classList.remove('is-holding', 'is-sink-noop');
 }
 
 function resetOrbSwipeVisual(): void {
   clearOrbHoldTimers();
-  orbStage.classList.remove('is-pressing', 'is-swiping', 'is-swipe-ready');
+  orbStage.classList.remove('is-pressing', 'is-sink-noop', 'is-swiping', 'is-swipe-ready');
   orbStage.style.removeProperty('--swipe-x');
   orbStage.style.removeProperty('--swipe-progress');
   orbSwipePointerId = null;
@@ -1879,7 +1887,7 @@ function triggerTimerSwipeIn(direction: 'left' | 'right'): void {
     window.clearTimeout(timerSwipeAnimTimer);
     timerSwipeAnimTimer = null;
   }
-  timerDisplay.classList.remove('is-swipe-in-left', 'is-swipe-in-right', 'is-reset-pop');
+  timerDisplay.classList.remove('is-swipe-in-left', 'is-swipe-in-right', 'is-reset-pop', 'is-reset-sink');
   void timerDisplay.offsetWidth;
   timerDisplay.classList.add(direction === 'left' ? 'is-swipe-in-left' : 'is-swipe-in-right');
   timerSwipeAnimTimer = window.setTimeout(() => {
@@ -1893,13 +1901,27 @@ function triggerTimerResetPop(): void {
     window.clearTimeout(timerSwipeAnimTimer);
     timerSwipeAnimTimer = null;
   }
-  timerDisplay.classList.remove('is-swipe-in-left', 'is-swipe-in-right', 'is-reset-pop');
+  timerDisplay.classList.remove('is-swipe-in-left', 'is-swipe-in-right', 'is-reset-pop', 'is-reset-sink');
   void timerDisplay.offsetWidth;
   timerDisplay.classList.add('is-reset-pop');
   timerSwipeAnimTimer = window.setTimeout(() => {
     timerDisplay.classList.remove('is-reset-pop');
     timerSwipeAnimTimer = null;
   }, 320);
+}
+
+function triggerTimerResetSink(): void {
+  if (timerSwipeAnimTimer !== null) {
+    window.clearTimeout(timerSwipeAnimTimer);
+    timerSwipeAnimTimer = null;
+  }
+  timerDisplay.classList.remove('is-swipe-in-left', 'is-swipe-in-right', 'is-reset-pop', 'is-reset-sink');
+  void timerDisplay.offsetWidth;
+  timerDisplay.classList.add('is-reset-sink');
+  timerSwipeAnimTimer = window.setTimeout(() => {
+    timerDisplay.classList.remove('is-reset-sink');
+    timerSwipeAnimTimer = null;
+  }, 300);
 }
 
 function finishOrbSwipe(event: PointerEvent, canceled: boolean): void {
@@ -1978,6 +2000,18 @@ orbStage.addEventListener('pointerdown', (event: PointerEvent) => {
   orbSwipeCanceled = false;
   orbSwipeReadyHapticFired = false;
   orbStage.classList.add('is-pressing');
+
+  const phaseIsFull = isPhaseAtFull();
+  if (phaseIsFull) {
+    orbHoldVisualTimer = window.setTimeout(() => {
+      orbHoldVisualTimer = null;
+      if (orbSwipePointerId === null || orbSwipeActive || orbSwipeCanceled) {
+        return;
+      }
+      orbStage.classList.add('is-sink-noop');
+    }, ORB_HOLD_VISUAL_DELAY_MS);
+    return;
+  }
 
   orbHoldVisualTimer = window.setTimeout(() => {
     orbHoldVisualTimer = null;

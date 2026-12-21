@@ -129,7 +129,8 @@ public class WaterHapticsPlugin extends Plugin {
             if (smoothedBrightness < 0f) {
                 smoothedBrightness = targetBrightness;
             } else {
-                smoothedBrightness += 0.35f * (targetBrightness - smoothedBrightness);
+                float alpha = targetBrightness > smoothedBrightness ? 0.55f : 0.35f;
+                smoothedBrightness += alpha * (targetBrightness - smoothedBrightness);
             }
 
             long now = SystemClock.elapsedRealtime();
@@ -179,21 +180,40 @@ public class WaterHapticsPlugin extends Plugin {
         }
     };
 
-    private static double luxToNormalized(float lux) {
-        float clamped = Math.max(0f, Math.min(lux, 30000f));
-        return Math.log10(clamped + 1.0) / 4.4771212547;
+    private static float lerpLogLux(float lux, float luxLow, float luxHigh, float outLow, float outHigh) {
+        if (lux <= luxLow) return outLow;
+        if (lux >= luxHigh) return outHigh;
+        double t = (Math.log10(lux + 1.0) - Math.log10(luxLow + 1.0))
+            / (Math.log10(luxHigh + 1.0) - Math.log10(luxLow + 1.0));
+        return (float) (outLow + t * (outHigh - outLow));
     }
 
     private static float mapLuxToAodBrightness(float lux) {
-        double norm = luxToNormalized(lux);
-        float b = (float) (0.003 + Math.pow(norm, 3.0) * 0.877);
-        return Math.max(0.003f, Math.min(0.88f, b));
+        float clamped = Math.max(0f, lux);
+        if (clamped <= 15f) {
+            return lerpLogLux(clamped, 0f, 15f, 0.003f, 0.018f);
+        }
+        if (clamped <= 300f) {
+            return lerpLogLux(clamped, 15f, 300f, 0.018f, 0.24f);
+        }
+        if (clamped <= 2500f) {
+            return lerpLogLux(clamped, 300f, 2500f, 0.24f, 0.78f);
+        }
+        return Math.min(1.0f, lerpLogLux(clamped, 2500f, 10000f, 0.78f, 1.0f));
     }
 
     private static float mapLuxToTextOpacity(float lux) {
-        double norm = luxToNormalized(lux);
-        float op = (float) (0.18 + Math.pow(norm, 1.55) * 0.78);
-        return Math.max(0.18f, Math.min(0.96f, op));
+        float clamped = Math.max(0f, lux);
+        if (clamped <= 15f) {
+            return lerpLogLux(clamped, 0f, 15f, 0.18f, 0.30f);
+        }
+        if (clamped <= 300f) {
+            return lerpLogLux(clamped, 15f, 300f, 0.30f, 0.62f);
+        }
+        if (clamped <= 2500f) {
+            return lerpLogLux(clamped, 300f, 2500f, 0.62f, 0.94f);
+        }
+        return Math.min(1.0f, lerpLogLux(clamped, 2500f, 8000f, 0.94f, 1.0f));
     }
 
     static void notifyLockAodTrigger(String type) {
