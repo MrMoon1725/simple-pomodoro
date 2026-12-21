@@ -5,9 +5,12 @@ const CX = 180;
 const CY = 180;
 const BASE_RADIUS = 132;
 const ACTIVE_AMPLITUDE = 7.8;
+const ALARM_AMPLITUDE = 9.0;
 const BREATH_AMPLITUDE = 2.2;
+const ALARM_BREATH_AMPLITUDE = 3.2;
 const LOBE_COUNT = 12;
 const WAVE_SPEED = 1.9; // rad/s
+const ALARM_WAVE_SPEED = 1.45; // rad/s
 const BREATH_SPEED = 1.25; // rad/s
 const SAMPLE_STEPS = 144;
 const COLOR_TRANSITION_SEC = 0.36;
@@ -51,6 +54,8 @@ export class FluidOrbController {
   private progress = 0;
   private holdProgress: number | null = null;
   private isRunning = false;
+  private isAlarmActive = false;
+  private alarmGlow = 0;
   private wavePhase = 0;
   private breathPhase = 0;
   private currentAmplitude = 0;
@@ -168,6 +173,32 @@ export class FluidOrbController {
     }
   }
 
+  public setAlarmActive(active: boolean): void {
+    if (this.isAlarmActive === active) {
+      return;
+    }
+    this.isAlarmActive = active;
+    if (this.reducedMotionQuery.matches) {
+      this.alarmGlow = active ? 1 : 0;
+      if (!this.suspended) {
+        this.draw();
+      }
+      return;
+    }
+    if (active) {
+      this.impulseBoost = Math.max(this.impulseBoost, 4.6);
+    }
+    this.ensureLoop();
+  }
+
+  public triggerAlarmPulse(): void {
+    if (!this.reducedMotionQuery.matches && !this.suspended) {
+      this.impulseBoost = 4.6;
+      this.ensureLoop();
+    }
+    this.restartPulseClass('pulse-start');
+  }
+
   public triggerStartPulse(): void {
     if (!this.reducedMotionQuery.matches && !this.suspended) {
       this.impulseBoost = 5.2;
@@ -218,6 +249,9 @@ export class FluidOrbController {
     if (this.reducedMotionQuery.matches) {
       return false;
     }
+    if (this.isAlarmActive || this.alarmGlow > 0.01) {
+      return true;
+    }
     return this.currentAmplitude > 0.08 || Math.abs(this.impulseBoost) > 0.08;
   }
 
@@ -234,6 +268,7 @@ export class FluidOrbController {
     if (this.reducedMotionQuery.matches) {
       this.currentAmplitude = 0;
       this.impulseBoost = 0;
+      this.alarmGlow = this.isAlarmActive ? 1 : 0;
       this.currentTrack = [...this.toTrack];
       this.currentActive = [...this.toActive];
       this.colorTransitionT = 1;
@@ -281,11 +316,13 @@ export class FluidOrbController {
     const reduced = this.reducedMotionQuery.matches;
     const rawAmplitude = reduced ? 0 : Math.max(0, this.currentAmplitude + this.impulseBoost);
     const breathOffset =
-      !reduced && this.isRunning
-        ? Math.sin(this.breathPhase) * BREATH_AMPLITUDE * (this.currentAmplitude / ACTIVE_AMPLITUDE)
-        : !reduced && this.impulseBoost < 0
-          ? this.impulseBoost * 1.15
-          : 0;
+      !reduced && this.isAlarmActive
+        ? Math.sin(this.breathPhase) * ALARM_BREATH_AMPLITUDE * Math.min(1, this.currentAmplitude / ALARM_AMPLITUDE)
+        : !reduced && this.isRunning
+          ? Math.sin(this.breathPhase) * BREATH_AMPLITUDE * (this.currentAmplitude / ACTIVE_AMPLITUDE)
+          : !reduced && this.impulseBoost < 0
+            ? this.impulseBoost * 1.15
+            : 0;
 
     if (this.colorTransitionT < 1) {
       const eased = 1 - Math.pow(1 - this.colorTransitionT, 3);
@@ -304,22 +341,35 @@ export class FluidOrbController {
     ctx.strokeStyle = rgbString(this.currentTrack);
     ctx.stroke();
 
-    // Arco activo: progreso de retención (si está activo) o tiempo restante en sentido horario
+    // Arco activo: progreso de retención, anillo completo en alarma o tiempo restante en sentido horario
     const activeRatio =
       this.holdProgress !== null
         ? this.holdProgress
-        : Math.max(0, Math.min(1, 1 - this.progress));
+        : this.isAlarmActive
+          ? 1
+          : Math.max(0, Math.min(1, 1 - this.progress));
     if (activeRatio <= 0.002) {
       return;
     }
 
-    ctx.lineWidth = this.holdProgress !== null ? 11 : 9;
-    ctx.strokeStyle = rgbString(this.currentActive);
+    const activeColor = this.currentActive;
     if (activeRatio >= 0.999) {
+      if (this.alarmGlow > 0.01) {
+        ctx.lineWidth = 26;
+        ctx.strokeStyle = `rgba(${activeColor[0]},${activeColor[1]},${activeColor[2]},${(0.08 * this.alarmGlow).toFixed(3)})`;
+        ctx.stroke();
+        ctx.lineWidth = 16;
+        ctx.strokeStyle = `rgba(${activeColor[0]},${activeColor[1]},${activeColor[2]},${(0.18 * this.alarmGlow).toFixed(3)})`;
+        ctx.stroke();
+      }
+      ctx.lineWidth = this.holdProgress !== null ? 11 : 9;
+      ctx.strokeStyle = rgbString(activeColor);
       ctx.stroke();
       return;
     }
 
+    ctx.lineWidth = this.holdProgress !== null ? 11 : 9;
+    ctx.strokeStyle = rgbString(activeColor);
     this.traceArc(ctx, -Math.PI / 2, activeRatio * Math.PI * 2, false, rawAmplitude, breathOffset);
     ctx.stroke();
   }
@@ -336,11 +386,18 @@ export class FluidOrbController {
       }
 
       if (!this.reducedMotionQuery.matches) {
-        const targetAmp = this.isRunning ? ACTIVE_AMPLITUDE : 0;
+        const targetAmp = this.isAlarmActive ? ALARM_AMPLITUDE : this.isRunning ? ACTIVE_AMPLITUDE : 0;
         const smooth = 1 - Math.exp(-dt * 5.5);
         this.currentAmplitude += (targetAmp - this.currentAmplitude) * smooth;
         if (Math.abs(targetAmp - this.currentAmplitude) < 0.02) {
           this.currentAmplitude = targetAmp;
+        }
+
+        const targetGlow = this.isAlarmActive ? 1 : 0;
+        const glowSmooth = 1 - Math.exp(-dt * (this.isAlarmActive ? 4.2 : 5.2));
+        this.alarmGlow += (targetGlow - this.alarmGlow) * glowSmooth;
+        if (Math.abs(targetGlow - this.alarmGlow) < 0.01) {
+          this.alarmGlow = targetGlow;
         }
 
         // Decaimiento elástico del impulso táctil de gota de agua
@@ -350,14 +407,16 @@ export class FluidOrbController {
           this.impulseBoost = 0;
         }
 
-        if (this.isRunning || this.currentAmplitude > 0.08) {
+        if (this.isRunning || this.isAlarmActive || this.currentAmplitude > 0.08) {
           const speedBoost = 1 + Math.max(0, this.impulseBoost) * 0.16;
-          this.wavePhase += dt * WAVE_SPEED * speedBoost;
+          const baseWaveSpeed = this.isAlarmActive ? ALARM_WAVE_SPEED : WAVE_SPEED;
+          this.wavePhase += dt * baseWaveSpeed * speedBoost;
           this.breathPhase += dt * BREATH_SPEED;
         }
       } else {
         this.currentAmplitude = 0;
         this.impulseBoost = 0;
+        this.alarmGlow = this.isAlarmActive ? 1 : 0;
       }
 
       if (this.isRunning && this.onFrameCallback) {

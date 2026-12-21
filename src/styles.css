@@ -320,6 +320,213 @@ html.is-timer-running .tide-wave-front {
   }
 }
 
+/* Pleamar Luminosa (v3.2 — marea alta bioluminiscente exclusiva de alarma) */
+html.is-alarm-ringing .ambient-tide,
+html.is-alarm-burst .ambient-tide {
+  opacity: 1;
+}
+
+html.is-alarm-ringing .tide-horizon-glow,
+html.is-alarm-burst .tide-horizon-glow {
+  opacity: 1;
+  transform: translate3d(0, -14%, 0) scale(1.14);
+  animation-duration: 3.8s;
+}
+
+html.is-alarm-ringing .tide-wave-stack,
+html.is-alarm-burst .tide-wave-stack {
+  transform: translate3d(0, -4%, 0);
+}
+
+html.is-alarm-ringing .tide-wave-back,
+html.is-alarm-burst .tide-wave-back {
+  opacity: 0.78;
+  animation-duration: 9.5s;
+}
+
+html.is-alarm-ringing .tide-wave-front,
+html.is-alarm-burst .tide-wave-front {
+  opacity: 0.88;
+  animation-duration: 7.2s;
+}
+
+.tide-alarm-surge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -8%;
+  height: 74%;
+  opacity: 0;
+  transform: translate3d(0, 34%, 0);
+  transform-origin: center bottom;
+  pointer-events: none;
+  transition:
+    opacity 640ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 880ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+
+html.is-alarm-ringing .tide-alarm-surge,
+html.is-alarm-burst .tide-alarm-surge {
+  opacity: 1;
+  transform: translate3d(0, 0%, 0);
+}
+
+html.is-alarm-receding .tide-alarm-surge {
+  opacity: 0;
+  transform: translate3d(0, 28%, 0);
+  transition:
+    opacity 660ms ease-out,
+    transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ambient-tide.is-alarm-pulse .tide-alarm-surge {
+  animation: tideAlarmCrestPulse 1420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes tideAlarmCrestPulse {
+  0% {
+    transform: translate3d(0, 0%, 0) scaleY(1);
+  }
+  26% {
+    transform: translate3d(0, -4.5%, 0) scaleY(1.045);
+  }
+  100% {
+    transform: translate3d(0, 0%, 0) scaleY(1);
+  }
+}
+
+.tide-alarm-mist {
+  position: absolute;
+  left: -18%;
+  right: -18%;
+  bottom: 0;
+  height: 100%;
+  opacity: 0.82;
+  pointer-events: none;
+  transition: opacity 420ms ease;
+  will-change: opacity, transform;
+}
+
+html.is-alarm-ringing .tide-alarm-mist,
+html.is-alarm-burst .tide-alarm-mist {
+  animation: tideAlarmMistBreathe 3.8s ease-in-out infinite alternate;
+}
+
+.ambient-tide.is-alarm-pulse .tide-alarm-mist {
+  animation: tideAlarmMistBloom 1380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes tideAlarmMistBreathe {
+  0% {
+    opacity: 0.72;
+    transform: translate3d(0, 2%, 0) scale(0.98);
+  }
+  100% {
+    opacity: 0.96;
+    transform: translate3d(0, -3%, 0) scale(1.05);
+  }
+}
+
+@keyframes tideAlarmMistBloom {
+  0% {
+    opacity: 0.82;
+    transform: translate3d(0, 0%, 0) scale(1);
+  }
+  24% {
+    opacity: 1;
+    transform: translate3d(0, -4%, 0) scale(1.08);
+  }
+  100% {
+    opacity: 0.82;
+    transform: translate3d(0, 0%, 0) scale(1);
+  }
+}
+
+.tide-alarm-mist-layer {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 420ms ease;
+  will-change: opacity;
+}
+
+.tide-alarm-mist-focus {
+  background: radial-gradient(
+    ellipse 88% 76% at 50% 86%,
+    rgba(124, 232, 181, 0.42) 0%,
+    rgba(54, 178, 134, 0.28) 38%,
+    transparent 74%
+  );
+}
+
+.tide-alarm-mist-short {
+  background: radial-gradient(
+    ellipse 88% 76% at 50% 86%,
+    rgba(255, 136, 114, 0.40) 0%,
+    rgba(235, 96, 74, 0.26) 38%,
+    transparent 74%
+  );
+}
+
+.tide-alarm-mist-long {
+  background: radial-gradient(
+    ellipse 88% 76% at 50% 86%,
+    rgba(200, 182, 255, 0.40) 0%,
+    rgba(154, 130, 238, 0.27) 38%,
+    transparent 74%
+  );
+}
+
+html[data-phase='focus'] .tide-alarm-mist-focus,
+html[data-phase='shortBreak'] .tide-alarm-mist-short,
+html[data-phase='longBreak'] .tide-alarm-mist-long {
+  opacity: 1;
+}
+
+.tide-wave-alarm-mid,
+.tide-wave-alarm-front {
+  height: 100%;
+  animation-play-state: paused;
+}
+
+.tide-wave-alarm-mid {
+  opacity: 0.78;
+  animation: tideAlarmDriftMid 10.5s ease-in-out infinite alternate;
+}
+
+.tide-wave-alarm-front {
+  opacity: 0.90;
+  animation: tideAlarmDriftFront 8s ease-in-out infinite alternate;
+}
+
+html.is-alarm-ringing .tide-wave-alarm-mid,
+html.is-alarm-ringing .tide-wave-alarm-front,
+html.is-alarm-burst .tide-wave-alarm-mid,
+html.is-alarm-burst .tide-wave-alarm-front,
+html.is-alarm-receding .tide-wave-alarm-mid,
+html.is-alarm-receding .tide-wave-alarm-front {
+  animation-play-state: running;
+}
+
+@keyframes tideAlarmDriftMid {
+  0% {
+    transform: translate3d(-5%, 2%, 0) scaleY(0.96);
+  }
+  100% {
+    transform: translate3d(5%, -3.5%, 0) scaleY(1.06);
+  }
+}
+
+@keyframes tideAlarmDriftFront {
+  0% {
+    transform: translate3d(6%, 0%, 0) scaleY(1.04);
+  }
+  100% {
+    transform: translate3d(-6%, -3%, 0) scaleY(0.95);
+  }
+}
+
 /* Barra superior discreta */
 .top-bar {
   position: relative;
@@ -527,6 +734,18 @@ html.is-electron .icon-btn {
   animation: orbWaveLoop 3.6s ease-out 2.4s infinite;
 }
 
+.orb-stage.is-alarm-ringing .orb-ripple-1 {
+  animation: orbWaveLoop 3.2s ease-out infinite;
+}
+
+.orb-stage.is-alarm-ringing .orb-ripple-2 {
+  animation: orbWaveLoop 3.2s ease-out 1.05s infinite;
+}
+
+.orb-stage.is-alarm-ringing .orb-ripple-3 {
+  animation: orbWaveLoop 3.2s ease-out 2.1s infinite;
+}
+
 .orb-stage.pulse-start .orb-halo {
   animation: orbStartPulse 780ms cubic-bezier(0.2, 0.85, 0.25, 1) forwards;
 }
@@ -686,8 +905,21 @@ html.is-electron .icon-btn {
   }
 }
 
-html.is-timer-running .orb-stage {
+html.is-timer-running .orb-stage,
+html.is-alarm-ringing .orb-stage,
+html.is-alarm-burst .orb-stage {
   transform: scale(1);
+}
+
+html.is-alarm-ringing .segment-btn[data-state='pending'] .segment-dot,
+html.is-alarm-burst .segment-btn[data-state='pending'] .segment-dot {
+  background-color: rgba(255, 255, 255, 0.34);
+}
+
+html.is-alarm-ringing .cycle-reset-btn,
+html.is-alarm-burst .cycle-reset-btn {
+  background-color: rgba(0, 0, 0, 0.28);
+  border-color: rgba(255, 255, 255, 0.28);
 }
 
 html.is-gesture-only .controls {
@@ -711,6 +943,55 @@ html.is-gesture-only .timer-display {
   justify-content: center;
 }
 
+.alarm-btn-aura {
+  position: absolute;
+  width: clamp(188px, 34dvh, 248px);
+  height: clamp(188px, 34dvh, 248px);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    var(--phase-glow) 0%,
+    var(--phase-halo) 46%,
+    transparent 72%
+  );
+  opacity: 0;
+  transform: scale(0.84);
+  pointer-events: none;
+  z-index: 0;
+  will-change: transform, opacity;
+}
+
+.alarm-ripple-wrap.is-entering .alarm-btn-aura {
+  opacity: 0.9;
+  transform: scale(1.06);
+  transition:
+    opacity 420ms ease-out,
+    transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.alarm-ripple-wrap.is-active .alarm-btn-aura {
+  animation: alarmAuraBreathe 2.8s ease-in-out infinite alternate;
+}
+
+.alarm-ripple-wrap.is-dismissing .alarm-btn-aura {
+  opacity: 0;
+  transform: scale(0.66);
+  transition:
+    opacity 280ms ease-in,
+    transform 300ms ease-in;
+}
+
+@keyframes alarmAuraBreathe {
+  0% {
+    opacity: 0.62;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
 .alarm-wave-ring {
   position: absolute;
   inset: -6px;
@@ -718,6 +999,12 @@ html.is-gesture-only .timer-display {
   border: 2.5px solid var(--phase-color);
   opacity: 0;
   pointer-events: none;
+  z-index: 1;
+  will-change: transform, opacity;
+}
+
+.alarm-wave-3 {
+  border-width: 2px;
 }
 
 .stop-alarm-btn {
@@ -775,9 +1062,21 @@ html.is-gesture-only .timer-display {
   animation: alarmWaveOutOuter 920ms cubic-bezier(0.2, 0.85, 0.25, 1) 110ms forwards;
 }
 
-/* Onda suave activa */
+/* Onda suave activa + flotación de boya */
+.alarm-ripple-wrap.is-active .stop-alarm-btn {
+  animation: alarmBuoyFloat 2.8s ease-in-out infinite alternate;
+}
+
 .alarm-ripple-wrap.is-active .alarm-wave-1 {
-  animation: alarmWaveBreathe 2.4s ease-out infinite;
+  animation: alarmWaveBreathe 2.8s ease-out infinite;
+}
+
+.alarm-ripple-wrap.is-active .alarm-wave-2 {
+  animation: alarmWaveBreathe 2.8s ease-out 1.4s infinite;
+}
+
+.alarm-ripple-wrap.is-alarm-pulse .alarm-wave-3 {
+  animation: alarmWaveChimeBurst 1250ms cubic-bezier(0.2, 0.85, 0.25, 1) forwards;
 }
 
 /* Salida gota de agua inversa */
@@ -791,6 +1090,26 @@ html.is-gesture-only .timer-display {
 
 .alarm-ripple-wrap.is-dismissing .alarm-wave-2 {
   animation: alarmWaveIn 360ms cubic-bezier(0.35, 0, 0.2, 1) 40ms forwards;
+}
+
+@keyframes alarmBuoyFloat {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(0, -1.5px, 0) scale(1.035);
+  }
+}
+
+@keyframes alarmWaveChimeBurst {
+  0% {
+    transform: scale(0.94);
+    opacity: 0.72;
+  }
+  100% {
+    transform: scale(1.74);
+    opacity: 0;
+  }
 }
 
 @keyframes alarmDropIn {
@@ -852,10 +1171,10 @@ html.is-gesture-only .timer-display {
 @keyframes alarmWaveBreathe {
   0% {
     transform: scale(1);
-    opacity: 0.36;
+    opacity: 0.48;
   }
   100% {
-    transform: scale(1.44);
+    transform: scale(1.52);
     opacity: 0;
   }
 }
@@ -2459,6 +2778,10 @@ html.is-native .settings-dialog {
 }
 
 @media (max-height: 560px) and (orientation: landscape) {
+  .tide-alarm-surge {
+    height: 70%;
+  }
+
   .stage {
     padding: 6px 24px 16px;
     gap: 10px;
@@ -2538,6 +2861,12 @@ html.is-native .settings-dialog {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+  }
+
+  html.is-alarm-ringing .tide-alarm-surge,
+  html.is-alarm-burst .tide-alarm-surge {
+    opacity: 0.9;
+    transform: translate3d(0, 0%, 0);
   }
 }
 

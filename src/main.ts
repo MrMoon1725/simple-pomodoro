@@ -79,7 +79,7 @@ import {
   type TimerNotificationPayload,
 } from './platform';
 
-const APP_VERSION = '3.1.1';
+const APP_VERSION = '3.2.0';
 initLogger(APP_VERSION, getPlatformName());
 
 function getEl<T extends HTMLElement | SVGElement>(id: string): T {
@@ -200,31 +200,77 @@ const diagnosticsStatus = getEl<HTMLElement>('diagnostics-status');
 const ambientTide = getEl<HTMLElement>('ambient-tide');
 const tideWaveBack = getEl<HTMLCanvasElement>('tide-wave-back');
 const tideWaveFront = getEl<HTMLCanvasElement>('tide-wave-front');
+const tideWaveAlarmMid = getEl<HTMLCanvasElement>('tide-wave-alarm-mid');
+const tideWaveAlarmFront = getEl<HTMLCanvasElement>('tide-wave-alarm-front');
 const tideWaveBackCtx = tideWaveBack.getContext('2d');
 const tideWaveFrontCtx = tideWaveFront.getContext('2d');
+const tideWaveAlarmMidCtx = tideWaveAlarmMid.getContext('2d');
+const tideWaveAlarmFrontCtx = tideWaveAlarmFront.getContext('2d');
 const engine = new PomodoroEngine(loadSettings(isMobileTouchEnvironment()));
 const fluidOrb = new FluidOrbController(orbStage, orbCanvas);
 
+interface AlarmWavePalette {
+  fill: [string, string, string];
+  crest: string;
+}
+
 const TIDE_WAVE_PALETTES: Record<
   PhaseType,
-  { back: [string, string, string]; front: [string, string, string] }
+  {
+    back: [string, string, string];
+    front: [string, string, string];
+    alarmMid: AlarmWavePalette;
+    alarmFront: AlarmWavePalette;
+  }
 > = {
   focus: {
     back: ['rgba(124, 232, 181, 0.39)', 'rgba(54, 178, 134, 0.26)', 'rgba(18, 92, 68, 0.66)'],
     front: ['rgba(124, 232, 181, 0.48)', 'rgba(54, 178, 134, 0.24)', 'rgba(18, 92, 68, 0.69)'],
+    alarmMid: {
+      fill: ['rgba(124, 232, 181, 0.42)', 'rgba(42, 152, 114, 0.34)', 'rgba(14, 74, 54, 0.72)'],
+      crest: 'rgba(148, 245, 200, 0.44)',
+    },
+    alarmFront: {
+      fill: ['rgba(124, 232, 181, 0.54)', 'rgba(54, 178, 134, 0.38)', 'rgba(12, 62, 46, 0.80)'],
+      crest: 'rgba(182, 252, 218, 0.64)',
+    },
   },
   shortBreak: {
     back: ['rgba(255, 136, 114, 0.36)', 'rgba(235, 96, 74, 0.24)', 'rgba(132, 42, 30, 0.64)'],
     front: ['rgba(255, 136, 114, 0.44)', 'rgba(235, 96, 74, 0.22)', 'rgba(132, 42, 30, 0.67)'],
+    alarmMid: {
+      fill: ['rgba(255, 136, 114, 0.40)', 'rgba(220, 84, 64, 0.32)', 'rgba(108, 32, 22, 0.72)'],
+      crest: 'rgba(255, 168, 148, 0.42)',
+    },
+    alarmFront: {
+      fill: ['rgba(255, 136, 114, 0.52)', 'rgba(235, 96, 74, 0.36)', 'rgba(92, 26, 18, 0.80)'],
+      crest: 'rgba(255, 194, 178, 0.60)',
+    },
   },
   longBreak: {
     back: ['rgba(200, 182, 255, 0.37)', 'rgba(154, 130, 238, 0.25)', 'rgba(78, 56, 152, 0.64)'],
     front: ['rgba(200, 182, 255, 0.46)', 'rgba(154, 130, 238, 0.23)', 'rgba(78, 56, 152, 0.67)'],
+    alarmMid: {
+      fill: ['rgba(200, 182, 255, 0.40)', 'rgba(142, 116, 226, 0.33)', 'rgba(64, 44, 132, 0.72)'],
+      crest: 'rgba(220, 206, 255, 0.42)',
+    },
+    alarmFront: {
+      fill: ['rgba(200, 182, 255, 0.52)', 'rgba(154, 130, 238, 0.37)', 'rgba(52, 36, 112, 0.80)'],
+      crest: 'rgba(235, 226, 255, 0.62)',
+    },
   },
 };
 
 const tideWaveCache: Partial<
-  Record<PhaseType, { back: HTMLCanvasElement; front: HTMLCanvasElement }>
+  Record<
+    PhaseType,
+    {
+      back: HTMLCanvasElement;
+      front: HTMLCanvasElement;
+      alarmMid: HTMLCanvasElement;
+      alarmFront: HTMLCanvasElement;
+    }
+  >
 > = {};
 
 function drawTideWaveLayer(
@@ -273,9 +319,68 @@ function drawTideWaveLayer(
   ctx.restore();
 }
 
+function drawAlarmTideWaveLayer(
+  canvas: HTMLCanvasElement,
+  palette: AlarmWavePalette,
+  midStop: number,
+  blurPx: number,
+  isMid: boolean,
+): void {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    return;
+  }
+  const traceCrest = (): void => {
+    if (isMid) {
+      ctx.moveTo(-90, 162);
+      ctx.lineTo(0, 162);
+      ctx.bezierCurveTo(190, 96, 370, 226, 560, 158);
+      ctx.bezierCurveTo(760, 90, 960, 224, 1160, 156);
+      ctx.bezierCurveTo(1310, 108, 1385, 198, 1440, 162);
+      ctx.lineTo(1530, 162);
+    } else {
+      ctx.moveTo(-90, 248);
+      ctx.lineTo(0, 248);
+      ctx.bezierCurveTo(210, 312, 410, 182, 620, 246);
+      ctx.bezierCurveTo(830, 310, 1040, 184, 1240, 248);
+      ctx.bezierCurveTo(1340, 280, 1400, 228, 1440, 248);
+      ctx.lineTo(1530, 248);
+    }
+  };
+
+  ctx.save();
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.scale(1 / 3, 1 / 3);
+  ctx.filter = `blur(${blurPx}px)`;
+
+  const grad = ctx.createLinearGradient(0, isMid ? 96 : 182, 0, 660);
+  grad.addColorStop(0, palette.fill[0]);
+  grad.addColorStop(midStop, palette.fill[1]);
+  grad.addColorStop(1, palette.fill[2]);
+  ctx.fillStyle = grad;
+
+  ctx.beginPath();
+  traceCrest();
+  ctx.lineTo(1530, 660);
+  ctx.lineTo(-90, 660);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.beginPath();
+  traceCrest();
+  ctx.lineWidth = isMid ? 6 : 8;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = palette.crest;
+  ctx.stroke();
+
+  ctx.restore();
+}
+
 function getOrCreateTideWavePair(phase: PhaseType): {
   back: HTMLCanvasElement;
   front: HTMLCanvasElement;
+  alarmMid: HTMLCanvasElement;
+  alarmFront: HTMLCanvasElement;
 } {
   const existing = tideWaveCache[phase];
   if (existing) {
@@ -287,10 +392,18 @@ function getOrCreateTideWavePair(phase: PhaseType): {
   const front = document.createElement('canvas');
   front.width = tideWaveFront.width;
   front.height = tideWaveFront.height;
+  const alarmMid = document.createElement('canvas');
+  alarmMid.width = tideWaveAlarmMid.width;
+  alarmMid.height = tideWaveAlarmMid.height;
+  const alarmFront = document.createElement('canvas');
+  alarmFront.width = tideWaveAlarmFront.width;
+  alarmFront.height = tideWaveAlarmFront.height;
   const palette = TIDE_WAVE_PALETTES[phase];
   drawTideWaveLayer(back, palette.back, 0.38, 6, true);
   drawTideWaveLayer(front, palette.front, 0.44, 4, false);
-  const pair = { back, front };
+  drawAlarmTideWaveLayer(alarmMid, palette.alarmMid, 0.42, 7, true);
+  drawAlarmTideWaveLayer(alarmFront, palette.alarmFront, 0.46, 4.5, false);
+  const pair = { back, front, alarmMid, alarmFront };
   tideWaveCache[phase] = pair;
   return pair;
 }
@@ -304,6 +417,14 @@ function drawTideWaveCanvases(phase: PhaseType): void {
   if (tideWaveFrontCtx) {
     tideWaveFrontCtx.clearRect(0, 0, tideWaveFront.width, tideWaveFront.height);
     tideWaveFrontCtx.drawImage(pair.front, 0, 0);
+  }
+  if (tideWaveAlarmMidCtx) {
+    tideWaveAlarmMidCtx.clearRect(0, 0, tideWaveAlarmMid.width, tideWaveAlarmMid.height);
+    tideWaveAlarmMidCtx.drawImage(pair.alarmMid, 0, 0);
+  }
+  if (tideWaveAlarmFrontCtx) {
+    tideWaveAlarmFrontCtx.clearRect(0, 0, tideWaveAlarmFront.width, tideWaveAlarmFront.height);
+    tideWaveAlarmFrontCtx.drawImage(pair.alarmFront, 0, 0);
   }
 }
 
@@ -367,6 +488,11 @@ let alarmRepeatTimer: number | null = null;
 let alarmEnterTimer: number | null = null;
 let alarmDismissTimer: number | null = null;
 let alarmRevealTimer: number | null = null;
+let alarmVisualPulseTimer: number | null = null;
+let alarmPulseClearTimer: number | null = null;
+let alarmPulseRafId: number | null = null;
+let alarmRecedeTimer: number | null = null;
+let alarmBurstTimer: number | null = null;
 let isAodActive = false;
 let aodIdleTimer: number | null = null;
 let aodShiftTimer: number | null = null;
@@ -604,6 +730,8 @@ function enterAodMode(manual = false): void {
   clearAodPreviewTimer();
   clearAodHintTimer();
   clearAodEnterAnimTimer();
+  cancelAlarmPleamarBurst();
+  clearAlarmRecedeTimer();
   isAodActive = true;
   lastAodRenderedKey = '';
   aodShiftStep = 0;
@@ -1267,11 +1395,95 @@ function clearAlarmAnimTimers(): void {
   }
 }
 
+function clearAlarmVisualPulseTimer(): void {
+  if (alarmVisualPulseTimer !== null) {
+    window.clearInterval(alarmVisualPulseTimer);
+    alarmVisualPulseTimer = null;
+  }
+}
+
+function clearAlarmPleamarPulse(): void {
+  if (alarmPulseRafId !== null) {
+    window.cancelAnimationFrame(alarmPulseRafId);
+    alarmPulseRafId = null;
+  }
+  if (alarmPulseClearTimer !== null) {
+    window.clearTimeout(alarmPulseClearTimer);
+    alarmPulseClearTimer = null;
+  }
+  ambientTide.classList.remove('is-alarm-pulse');
+  alarmRippleWrap.classList.remove('is-alarm-pulse');
+}
+
+function clearAlarmRecedeTimer(): void {
+  if (alarmRecedeTimer !== null) {
+    window.clearTimeout(alarmRecedeTimer);
+    alarmRecedeTimer = null;
+  }
+  root.classList.remove('is-alarm-receding');
+}
+
+function cancelAlarmPleamarBurst(): void {
+  if (alarmBurstTimer !== null) {
+    window.clearTimeout(alarmBurstTimer);
+    alarmBurstTimer = null;
+  }
+  root.classList.remove('is-alarm-burst');
+  if (!isAlarmRinging) {
+    fluidOrb.setAlarmActive(false);
+  }
+}
+
+function triggerAlarmPleamarPulse(): void {
+  clearAlarmPleamarPulse();
+  alarmPulseRafId = window.requestAnimationFrame(() => {
+    alarmPulseRafId = null;
+    if (!isAlarmRinging && !root.classList.contains('is-alarm-burst')) {
+      return;
+    }
+    ambientTide.classList.add('is-alarm-pulse');
+    alarmRippleWrap.classList.add('is-alarm-pulse');
+    fluidOrb.triggerAlarmPulse();
+    alarmPulseClearTimer = window.setTimeout(() => {
+      alarmPulseClearTimer = null;
+      ambientTide.classList.remove('is-alarm-pulse');
+      alarmRippleWrap.classList.remove('is-alarm-pulse');
+    }, 1450);
+  });
+}
+
+function triggerAlarmPleamarBurst(): void {
+  cancelAlarmPleamarBurst();
+  clearAlarmRecedeTimer();
+  root.classList.add('is-alarm-burst');
+  fluidOrb.setAlarmActive(true);
+  triggerAlarmPleamarPulse();
+  alarmBurstTimer = window.setTimeout(() => {
+    alarmBurstTimer = null;
+    root.classList.remove('is-alarm-burst');
+    if (isAlarmRinging) {
+      return;
+    }
+    clearAlarmPleamarPulse();
+    clearAlarmRecedeTimer();
+    root.classList.add('is-alarm-receding');
+    fluidOrb.setAlarmActive(false);
+    alarmRecedeTimer = window.setTimeout(() => {
+      alarmRecedeTimer = null;
+      root.classList.remove('is-alarm-receding');
+    }, 720);
+  }, 2800);
+}
+
 function stopRepeatingAlarm(animate = true): void {
   if (alarmRepeatTimer !== null) {
     window.clearTimeout(alarmRepeatTimer);
     alarmRepeatTimer = null;
   }
+  clearAlarmVisualPulseTimer();
+  clearAlarmPleamarPulse();
+  cancelAlarmPleamarBurst();
+
   const wasRinging = isAlarmRinging;
   isAlarmRinging = false;
   alarmRepeatCount = 0;
@@ -1287,9 +1499,18 @@ function stopRepeatingAlarm(animate = true): void {
 
   const snap = engine.getSnapshot();
   syncNotification(snap, formatTime(snap.remainingMs), true);
+  root.classList.remove('is-alarm-ringing');
+  fluidOrb.setAlarmActive(false);
   fluidOrb.triggerPausePulse();
 
   if (animate) {
+    clearAlarmRecedeTimer();
+    root.classList.add('is-alarm-receding');
+    alarmRecedeTimer = window.setTimeout(() => {
+      alarmRecedeTimer = null;
+      root.classList.remove('is-alarm-receding');
+    }, 720);
+
     alarmRippleWrap.classList.remove('is-entering', 'is-active');
     void alarmRippleWrap.getBoundingClientRect();
     alarmRippleWrap.classList.add('is-dismissing');
@@ -1310,6 +1531,7 @@ function stopRepeatingAlarm(animate = true): void {
       }, 340);
     }, 320);
   } else {
+    clearAlarmRecedeTimer();
     alarmRippleWrap.classList.remove('is-entering', 'is-active', 'is-dismissing');
     setHidden(alarmRippleWrap, true);
     setHidden(timerDisplay, false);
@@ -1327,7 +1549,10 @@ function startRepeatingAlarm(
     window.clearTimeout(alarmRepeatTimer);
     alarmRepeatTimer = null;
   }
+  clearAlarmVisualPulseTimer();
   clearAlarmAnimTimers();
+  cancelAlarmPleamarBurst();
+  clearAlarmRecedeTimer();
 
   isAlarmRinging = true;
   alarmRepeatCount = 1;
@@ -1336,10 +1561,11 @@ function startRepeatingAlarm(
   timerDisplay.classList.remove('is-revealing');
   setHidden(timerDisplay, true);
   setHidden(alarmRippleWrap, false);
-  alarmRippleWrap.classList.remove('is-entering', 'is-active', 'is-dismissing');
+  alarmRippleWrap.classList.remove('is-entering', 'is-active', 'is-dismissing', 'is-alarm-pulse');
   void alarmRippleWrap.getBoundingClientRect();
   alarmRippleWrap.classList.add('is-entering');
   orbStage.classList.add('is-alarm-ringing');
+  root.classList.add('is-alarm-ringing');
 
   alarmEnterTimer = window.setTimeout(() => {
     alarmEnterTimer = null;
@@ -1349,7 +1575,8 @@ function startRepeatingAlarm(
     }
   }, 520);
 
-  fluidOrb.triggerStartPulse();
+  fluidOrb.setAlarmActive(true);
+  triggerAlarmPleamarPulse();
   if (!nativeAudio) {
     playPhaseComplete(completedPhase, nextPhase);
   }
@@ -1358,6 +1585,11 @@ function startRepeatingAlarm(
   syncNotification(snap, formatTime(snap.remainingMs), true);
 
   if (nativeAudio) {
+    alarmVisualPulseTimer = window.setInterval(() => {
+      if (isAlarmRinging) {
+        triggerAlarmPleamarPulse();
+      }
+    }, ALARM_REPEAT_INTERVAL_MS);
     return;
   }
 
@@ -1373,6 +1605,7 @@ function startRepeatingAlarm(
       }
       alarmRepeatCount += 1;
       playPhaseComplete(completedPhase, nextPhase);
+      triggerAlarmPleamarPulse();
       scheduleNext();
     }, ALARM_REPEAT_INTERVAL_MS);
   };
@@ -1403,6 +1636,7 @@ function syncFrame(): void {
     if (historyDialog.open) {
       renderHistoryDialog();
     }
+    let startedRepeating = false;
     if (isCapacitorNative()) {
       const shouldSound = settings.soundEnabled && settings.soundVolume > 0;
       const shouldVibrate = settings.alarmHapticsEnabled;
@@ -1417,14 +1651,19 @@ function syncFrame(): void {
         });
         if (settings.repeatAlarm) {
           startRepeatingAlarm(result.completedPhase, result.newStep.type, true);
+          startedRepeating = true;
         }
       }
     } else if (settings.soundEnabled) {
       if (settings.repeatAlarm) {
         startRepeatingAlarm(result.completedPhase, result.newStep.type, false);
+        startedRepeating = true;
       } else {
         playPhaseComplete(result.completedPhase, result.newStep.type);
       }
+    }
+    if (!startedRepeating && !isAodActive) {
+      triggerAlarmPleamarBurst();
     }
     notifyPhaseComplete({
       completedPhase: result.completedPhase,
