@@ -13,8 +13,8 @@
     />
     <title>Simple Pomodoro</title>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-    <script type="module" crossorigin src="./assets/index-D4gGIs6q.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-CsYT3Sm_.css">
+    <script type="module" crossorigin src="./assets/index-CYf3Rkti.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DA8ZXIKD.css">
   </head>
   <body>
     <div id="app" class="app">
@@ -27,6 +27,15 @@
         <div class="tide-wave-stack">
           <canvas id="tide-wave-back" class="tide-wave tide-wave-back" width="480" height="160"></canvas>
           <canvas id="tide-wave-front" class="tide-wave tide-wave-front" width="480" height="160"></canvas>
+        </div>
+        <div id="tide-alarm-surge" class="tide-alarm-surge" aria-hidden="true">
+          <div class="tide-alarm-mist">
+            <div class="tide-alarm-mist-layer tide-alarm-mist-focus"></div>
+            <div class="tide-alarm-mist-layer tide-alarm-mist-short"></div>
+            <div class="tide-alarm-mist-layer tide-alarm-mist-long"></div>
+          </div>
+          <canvas id="tide-wave-alarm-mid" class="tide-wave tide-wave-alarm-mid" width="480" height="220"></canvas>
+          <canvas id="tide-wave-alarm-front" class="tide-wave tide-wave-alarm-front" width="480" height="220"></canvas>
         </div>
       </div>
 
@@ -224,6 +233,8 @@
           <div id="alarm-ripple-wrap" class="alarm-ripple-wrap" hidden>
             <span class="alarm-wave-ring alarm-wave-1" aria-hidden="true"></span>
             <span class="alarm-wave-ring alarm-wave-2" aria-hidden="true"></span>
+            <span class="alarm-wave-ring alarm-wave-3" aria-hidden="true"></span>
+            <span class="alarm-btn-aura" aria-hidden="true"></span>
             <button
               id="btn-stop-alarm"
               class="stop-alarm-btn"
@@ -1083,7 +1094,7 @@
               <p class="group-label">Acerca de</p>
               <div class="about-row">
                 <span>Simple Pomodoro</span>
-                <span class="about-version">v3.1.1</span>
+                <span class="about-version">v3.2.0</span>
               </div>
             </section>
           </div>
