@@ -266,7 +266,8 @@ html.is-electron .icon-btn {
   touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
-  cursor: grab;
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
 }
 
 .orb-stage.is-swiping {
@@ -423,6 +424,11 @@ html.is-electron .icon-btn {
 
 .timer-display.is-revealing {
   animation: timerDropReveal 320ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+.orb-stage.is-pressing:not(.is-swiping) .timer-display {
+  transform: scale(0.955);
+  transition: transform 110ms ease;
 }
 
 .orb-stage.is-swiping .timer-display {

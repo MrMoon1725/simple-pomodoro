@@ -1,6 +1,6 @@
 {
   "name": "simple-pomodoro",
-  "version": "2.8.0",
+  "version": "2.8.1",
   "private": true,
   "description": "Simple Pomodoro — Minimalist Material 3 Expressive Pomodoro timer for Web, Windows, and Android.",
   "main": "electron/main.cjs",

@@ -77,7 +77,7 @@ import {
   type TimerNotificationPayload,
 } from './platform';
 
-const APP_VERSION = '2.8.0';
+const APP_VERSION = '2.8.1';
 initLogger(APP_VERSION, getPlatformName());
 
 function getEl<T extends HTMLElement | SVGElement>(id: string): T {
@@ -1794,6 +1794,8 @@ const ORB_SWIPE_COMMIT_PX = 56;
 const ORB_SWIPE_MAX_DRAG_PX = 68;
 const ORB_SWIPE_FLICK_MIN_PX = 34;
 const ORB_SWIPE_FLICK_VELOCITY = 0.45;
+const ORB_TAP_MAX_DURATION_MS = 600;
+const ORB_TAP_MAX_MOVE_PX = 12;
 
 let orbSwipePointerId: number | null = null;
 let orbSwipeStartX = 0;
@@ -1802,11 +1804,10 @@ let orbSwipeStartTime = 0;
 let orbSwipeActive = false;
 let orbSwipeCanceled = false;
 let orbSwipeReadyHapticFired = false;
-let orbSwipeGuardUntil = 0;
 let timerSwipeAnimTimer: number | null = null;
 
 function resetOrbSwipeVisual(): void {
-  orbStage.classList.remove('is-swiping', 'is-swipe-ready');
+  orbStage.classList.remove('is-pressing', 'is-swiping', 'is-swipe-ready');
   orbStage.style.removeProperty('--swipe-x');
   orbStage.style.removeProperty('--swipe-progress');
   orbSwipePointerId = null;
@@ -1841,15 +1842,28 @@ function finishOrbSwipe(event: PointerEvent, canceled: boolean): void {
     }
   }
   const wasActive = orbSwipeActive;
+  const wasCanceled = orbSwipeCanceled;
   const dx = event.clientX - orbSwipeStartX;
+  const dy = event.clientY - orbSwipeStartY;
   const elapsed = Math.max(1, performance.now() - orbSwipeStartTime);
   resetOrbSwipeVisual();
-  if (canceled || !wasActive || isAlarmRinging || isAodActive) {
+  if (canceled || isAlarmRinging || isAodActive) {
+    return;
+  }
+  if (!wasActive) {
+    if (
+      !wasCanceled &&
+      Math.abs(dx) < ORB_TAP_MAX_MOVE_PX &&
+      Math.abs(dy) < ORB_TAP_MAX_MOVE_PX &&
+      elapsed < ORB_TAP_MAX_DURATION_MS &&
+      Date.now() >= aodWakeGuardUntil
+    ) {
+      handleToggle();
+    }
     return;
   }
   const absDx = Math.abs(dx);
   const velocity = absDx / elapsed;
-  orbSwipeGuardUntil = Date.now() + 450;
   if (
     absDx >= ORB_SWIPE_COMMIT_PX ||
     (absDx >= ORB_SWIPE_FLICK_MIN_PX && velocity >= ORB_SWIPE_FLICK_VELOCITY)
@@ -1884,6 +1898,7 @@ orbStage.addEventListener('pointerdown', (event: PointerEvent) => {
   orbSwipeActive = false;
   orbSwipeCanceled = false;
   orbSwipeReadyHapticFired = false;
+  orbStage.classList.add('is-pressing');
 });
 
 orbStage.addEventListener('pointermove', (event: PointerEvent) => {
@@ -1895,12 +1910,14 @@ orbStage.addEventListener('pointermove', (event: PointerEvent) => {
   if (!orbSwipeActive) {
     if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) {
       orbSwipeCanceled = true;
+      orbStage.classList.remove('is-pressing');
       return;
     }
     if (Math.abs(dx) < ORB_SWIPE_ACTIVATE_PX || Math.abs(dx) <= Math.abs(dy) * 1.15) {
       return;
     }
     orbSwipeActive = true;
+    orbStage.classList.remove('is-pressing');
     orbStage.classList.add('is-swiping');
     try {
       orbStage.setPointerCapture(event.pointerId);
@@ -1926,16 +1943,6 @@ orbStage.addEventListener('pointermove', (event: PointerEvent) => {
 
 orbStage.addEventListener('pointerup', (event: PointerEvent) => finishOrbSwipe(event, false));
 orbStage.addEventListener('pointercancel', (event: PointerEvent) => finishOrbSwipe(event, true));
-
-orbStage.addEventListener('dblclick', () => {
-  if (Date.now() < aodWakeGuardUntil + 400 || Date.now() < orbSwipeGuardUntil) {
-    return;
-  }
-  if (!isAodActive && !isAlarmRinging) {
-    hapticTap(engine.getSettings().hapticsEnabled);
-    enterAodMode(true);
-  }
-});
 
 function handleAodTapExit(event: Event): void {
   if (!isAodActive) {
